@@ -8,7 +8,10 @@ export default function ProfileScreen() {
     <Screen title="Profile" subtitle="Manage your MindSweeper experience.">
       <Card>
         <Text style={typography.feature}>Guest player</Text>
-        <Text style={typography.body}>No account is needed for Practice. Account and settings controls will be added in later development batches.</Text>
+        <Text style={typography.body}>
+          No account is needed for Practice. Account and settings controls
+          will be added in later development batches.
+        </Text>
       </Card>
     </Screen>
   );

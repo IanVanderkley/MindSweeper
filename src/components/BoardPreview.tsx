@@ -13,13 +13,20 @@ const preview = [
 
 export function BoardPreview() {
   // Nested map calls turn rows and cells into native Views. Flexbox and the
-  // square aspect ratio allow the sample to adapt to the device width.
+  // fixed tile height and flexible row widths keep the preview compact.
   return (
-    <View style={styles.board} accessible accessibilityLabel="Illustration of a Minesweeper board">
+    <View
+      style={styles.board}
+      accessible
+      accessibilityLabel="Illustration of a Minesweeper board"
+    >
       {preview.map((row, rowIndex) => (
         <View key={rowIndex} style={styles.row}>
           {row.map((cell, columnIndex) => (
-            <View key={columnIndex} style={[styles.tile, cell !== null && styles.revealed]}>
+            <View
+              key={columnIndex}
+              style={[styles.tile, cell !== null && styles.revealed]}
+            >
               {cell === 1 ? <Text style={styles.number}>1</Text> : null}
             </View>
           ))}
@@ -32,7 +39,14 @@ export function BoardPreview() {
 const styles = StyleSheet.create({
   board: { width: "100%", maxWidth: 290, alignSelf: "center", gap: 3 },
   row: { flexDirection: "row", gap: 3 },
-  tile: { flex: 1, aspectRatio: 1, borderRadius: 3, backgroundColor: colours.covered, alignItems: "center", justifyContent: "center" },
+  tile: {
+    flex: 1,
+    height: 28,
+    borderRadius: 3,
+    backgroundColor: colours.covered,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   revealed: { backgroundColor: colours.revealed },
   number: { color: colours.numberOne, fontSize: 13, fontWeight: "700" },
 });
