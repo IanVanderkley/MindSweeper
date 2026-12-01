@@ -14,27 +14,36 @@ export default function PracticeScreen() {
   // difficulties so a missing or invalid parameter cannot crash the screen.
   const selected = difficulties.find((item) => item.id === difficulty);
 
-  // Return to the previous screen when navigation history exists.
-  // Otherwise, navigate directly to the default tab (Play).
+  // Practice is opened from Play using router.push(), so back returns to it.
+  // If no valid difficulty was supplied, return directly to the Play route.
   function returnToPlay() {
-    if (router.canGoBack()) {
+    if (selected) {
       router.back();
     } else {
-      router.replace("/(tabs)");
+      router.replace("/");
     }
   }
 
   return (
     <Screen title="Practice Game" stackScreen>
       <Card>
-        <Text style={typography.section}>{selected ? selected.label : "Invalid difficulty"}</Text>
+        <Text style={typography.section}>
+          {selected ? selected.label : "Invalid difficulty"}
+        </Text>
         {selected ? (
           <>
-            <Text style={typography.body}>{selected.rows} × {selected.columns} · {selected.mines} mines</Text>
-            <Text style={typography.body}>The selected difficulty was received. The interactive game board will be added in the gameplay batch.</Text>
+            <Text style={typography.body}>
+              {selected.rows} × {selected.columns} · {selected.mines} mines
+            </Text>
+            <Text style={typography.body}>
+              The selected difficulty was received. The interactive game board
+              will be added in the gameplay batch.
+            </Text>
           </>
         ) : (
-          <Text style={typography.body}>Return to Play and select a supported difficulty.</Text>
+          <Text style={typography.body}>
+            Return to Play and select a supported difficulty.
+          </Text>
         )}
       </Card>
       <PrimaryButton title="Return to Play" onPress={returnToPlay} />

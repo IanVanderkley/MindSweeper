@@ -192,7 +192,7 @@ If the AI service is unavailable or the player has used their requests, Practice
 
 ## 10. Testing Plan
 
-I'll use automated tests for the game engine and RP calculations, then test the interface and online features on Android and iOS. The Phase 3 target is at least **15 documented gameplay test cases**. I'll use an Android emulator and device where available, plus an iPhone or iOS simulator where possible.
+For Phase 3, I will prioritize manual gameplay and application testing on Android and TypeScript validation. Independent engine checks were used during development, but automated testing infrastructure is not part of the submitted application. The Phase 3 target is at least **15 documented gameplay test cases**. I'll use an Android emulator and device where available, plus an iPhone or iOS simulator where possible.
 
 | Area | What I'll check |
 |---|---|
@@ -235,7 +235,7 @@ I chose five main tabs so players can quickly find the game, statistics, coachin
 
 ### 12.3 A separate TypeScript game engine
 
-I could put the Minesweeper rules directly in the screen code, but that would make them harder to test and reuse. Keeping the engine separate lets the same rules work in Practice and Ranked Mode, with automated tests that don't depend on the interface. The extra work is keeping the board state and screen in sync.
+I could put the Minesweeper rules directly in the screen code, but that would make them harder to test and reuse. Keeping the engine separate lets the same rules be reused in Practice and Ranked Mode, and makes the rules easier to check independently of the interface. The extra work is keeping the board state and screen in sync.
 
 ### 12.4 Zooming and customizable controls
 

@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
 import { colours } from "../../constants/colours";
 
@@ -21,7 +21,6 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        sceneStyle: { backgroundColor: colours.background },
         tabBarActiveTintColor: colours.accent,
         tabBarInactiveTintColor: colours.muted,
         tabBarStyle: {

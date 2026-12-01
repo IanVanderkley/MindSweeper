@@ -13,7 +13,7 @@ export function OptionButton({ title, selected, onPress }: OptionButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityLabel={selected ? `${title}, selected` : title}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,

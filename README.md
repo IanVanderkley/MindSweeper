@@ -10,7 +10,7 @@ Practice Mode is designed to work offline without requiring an account. The appl
 
 ## Developer
 
--Ian Vanderkley 
+- Ian Vanderkley (individual CPRG303 project)
 
 ## Technologies
 
@@ -75,7 +75,7 @@ Phase 3 — Application Development
 
 The current development foundation includes application branding, shared UI components, five-tab navigation, difficulty selection, and stack navigation.
 
-Gameplay, persistence, statistics, authentication, Ranked Mode, and coaching are being implemented in future development batches.
+The core Minesweeper engine has been implemented separately from the interface. Interactive gameplay, persistence, statistics, authentication, Ranked Mode, and coaching are planned for subsequent development batches.
 
 ## Phase 2 Design Materials
 
@@ -88,6 +88,7 @@ Gameplay, persistence, statistics, authentication, Ranked Mode, and coaching are
 ## Project Documentation
 
 - [Architecture](ARCHITECTURE.md)
+- [Game Engine](docs/phase-3/GameEngine.md)
 - [GitHub Kanban Board](https://github.com/users/IanVanderkley/projects/1)
 - [GitHub Issues](https://github.com/IanVanderkley/MindSweeper/issues)
 

@@ -33,10 +33,21 @@ export default function PlayScreen() {
     <Screen title="MindSweeper" subtitle="PLAY. LEARN. IMPROVE.">
       <Card>
         <View style={styles.hero}>
-          <Image source={require("../../../assets/images/mindsweeper-icon.png")} style={styles.logo} resizeMode="contain" accessible={false} />
+          <Image
+            source={require("../../../assets/images/mindsweeper-icon.png")}
+            style={styles.logo}
+            resizeMode="contain"
+            accessible={false}
+          />
           <View style={styles.heroText}>
-            <Text style={typography.feature}>{mode === "practice" ? "Practice Mode" : "Ranked Mode"}</Text>
-            <Text style={typography.caption}>{mode === "practice" ? "Offline · No account required" : "Online · Account required"}</Text>
+            <Text style={typography.feature}>
+              {mode === "practice" ? "Practice Mode" : "Ranked Mode"}
+            </Text>
+            <Text style={typography.caption}>
+              {mode === "practice"
+                ? "Offline · No account required"
+                : "Online · Account required"}
+            </Text>
           </View>
         </View>
       </Card>
@@ -44,8 +55,16 @@ export default function PlayScreen() {
       <View style={styles.section}>
         <Text style={typography.section}>Choose your mode</Text>
         <View style={styles.row}>
-          <OptionButton title="Practice" selected={mode === "practice"} onPress={() => setMode("practice")} />
-          <OptionButton title="Ranked" selected={mode === "ranked"} onPress={() => setMode("ranked")} />
+          <OptionButton
+            title="Practice"
+            selected={mode === "practice"}
+            onPress={() => setMode("practice")}
+          />
+          <OptionButton
+            title="Ranked"
+            selected={mode === "ranked"}
+            onPress={() => setMode("ranked")}
+          />
         </View>
       </View>
 
@@ -59,7 +78,12 @@ export default function PlayScreen() {
             <Text style={typography.section}>Difficulty</Text>
             <View style={styles.row}>
               {difficulties.map((item) => (
-                <OptionButton key={item.id} title={item.label} selected={difficulty === item.id} onPress={() => setDifficulty(item.id)} />
+                <OptionButton
+                  key={item.id}
+                  title={item.label}
+                  selected={difficulty === item.id}
+                  onPress={() => setDifficulty(item.id)}
+                />
               ))}
             </View>
             <Text style={typography.body}>
@@ -67,14 +91,19 @@ export default function PlayScreen() {
             </Text>
           </View>
           <PrimaryButton title="Start Practice Game" onPress={startPractice} />
-          <Text style={typography.caption}>Development preview: gameplay will be connected after the game engine is implemented.</Text>
+          <Text style={typography.caption}>
+            Development preview: the game board is not yet interactive.
+          </Text>
         </>
       ) : (
         <Card>
           <Ionicons name="trophy-outline" size={28} color={colours.warning} />
           <Text style={typography.section}>Competitive Minesweeper</Text>
           <Text style={typography.body}>Intermediate · 16 × 16 · 40 mines</Text>
-          <Text style={typography.body}>Ranked is not available in this development build. Practice remains available without an account.</Text>
+          <Text style={typography.body}>
+            Ranked is not available in this development build. Practice remains
+            available without an account.
+          </Text>
           <PrimaryButton title="Return to Practice" onPress={() => setMode("practice")} />
         </Card>
       )}

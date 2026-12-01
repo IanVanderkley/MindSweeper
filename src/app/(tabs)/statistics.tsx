@@ -8,7 +8,10 @@ export default function StatisticsScreen() {
     <Screen title="Statistics" subtitle="Track your progress.">
       <Card>
         <Text style={typography.section}>Practice history</Text>
-        <Text style={typography.body}>Game history and statistics will be connected when local storage is implemented.</Text>
+        <Text style={typography.body}>
+          Game history and statistics will be connected when local storage
+          is implemented.
+        </Text>
       </Card>
     </Screen>
   );
