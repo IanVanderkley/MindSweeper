@@ -1,0 +1,25 @@
+// Shared colours from the Phase 2 Design Standards. Keeping the palette here
+// means a colour can be updated consistently without editing every screen.
+export const colours = {
+  background: "#0D0D0D",
+  card: "#171717",
+  raised: "#252525",
+  border: "#2B2B2B",
+  text: "#F5F5F5",
+  secondaryText: "#B1B1B1",
+  muted: "#909090",
+  accent: "#E83B45",
+  primaryButton: "#C92E38",
+  selected: "#3D2327",
+  unselected: "#292929",
+  success: "#65D9A2",
+  warning: "#F2C66D",
+  error: "#FF727B",
+  destructive: "#8D2932",
+  covered: "#383838",
+  revealed: "#252525",
+  numberOne: "#69B2FF",
+  numberTwo: "#65D9A2",
+  numberThree: "#F19A8B",
+  numberFour: "#AD8BFF",
+};
