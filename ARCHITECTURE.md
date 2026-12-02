@@ -4,7 +4,7 @@
 **Developer:** Ian Vanderkley  
 **Project:** MindSweeper  
 **Platforms:** Android and iOS 
-**Stage:** Phase 1 architecture, updated during Phase 2
+**Stage:** Phase 1 architecture, updated during Phase 2 and Phase 3
 
 ## 1. Project Overview
 
@@ -37,8 +37,7 @@ The phone will handle normal gameplay. Online services will only be needed for f
 | Expo Router | Tabs and navigation between screens |
 | React Native StyleSheet | Styling the screens |
 | `@expo/vector-icons` | Icons throughout the app |
-| React Native Gesture Handler | Tapping, holding, zooming, and panning |
-| React Native Reanimated | Smooth board movement and zooming |
+| React Native Pressable and ScrollView | Tap, hold, button-based zoom, and board scrolling |
 | `expo-sqlite` | Saving games, results, and move history locally |
 | AsyncStorage | Control preferences and other settings |
 | Supabase Auth | Player accounts and sign-in |
@@ -67,7 +66,7 @@ Expo Router will handle the tabs and separate screens for gameplay, results, sig
 
 Players will be able to choose how they place flags. One option will be tapping to reveal and holding to flag. The other will use a button to switch between revealing and flagging. Chording will also have two options: tapping a revealed number or using a separate Chord button.
 
-All boards will support pinch-to-zoom, zoom buttons, and panning. This matters most for Expert Mode because its 30-column board would be difficult to use if every square had to fit on the screen at once. I'll need to test the gestures carefully so dragging or zooming doesn't accidentally reveal a square.
+All Practice boards now fit the available width initially and support zoom buttons, Fit / Center, and scrolling. This is especially useful for Expert Mode with its 30 columns. I am using built-in React Native components instead of implementing pinch-to-zoom and custom panning for the assignment. See [Gameplay.md](docs/phase-3/Gameplay.md) for the implemented controls, scope changes, and validation.
 
 Sound effects and haptic feedback will be optional, with separate switches in Settings. Both platforms will use touch input, network detection, and app background events. The game doesn't need GPS, camera access, or biometric authentication.
 
