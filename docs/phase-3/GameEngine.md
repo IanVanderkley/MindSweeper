@@ -2,9 +2,7 @@
 
 ## Overview
 
-The Minesweeper game engine contains the rules and logic required to play the game. It is separated from the React Native interface and runs entirely on the player's device, allowing Practice Mode to work without an internet connection.
-
-The game engine uses the same difficulty settings as the Play screen to maintain consistency throughout the application.
+The game engine handles the rules of Minesweeper. I kept it separate from the React Native screens so the rules can run on the phone without internet access. Both the engine and Play screen use the same difficulty settings.
 
 ## File Responsibilities
 
@@ -16,7 +14,7 @@ The game engine uses the same difficulty settings as the Play screen to maintain
 
 ## Programming Concepts
 
-The game engine applies several programming concepts:
+The main programming concepts used in the engine are:
 
 - **TypeScript interfaces:** Define the structure of game objects and their properties.
 - **Two-dimensional arrays:** Represent the rows and columns of the Minesweeper board.
@@ -52,13 +50,11 @@ The game engine applies several programming concepts:
 
 ### State Management
 
-The engine returns a new game state when a valid action occurs. Invalid actions return the original state without making changes.
-
-This supports React's state management approach and prevents existing game data from being unintentionally modified.
+A valid move returns a new game state. An invalid move returns the original state. This works with React state without directly changing the existing game object.
 
 ### Board Coordinates
 
-The board uses a two-dimensional array with zero-based row and column indexes. Each cell stores whether it contains a mine, its neighbouring mine count, and whether it is revealed or flagged.
+The board is a two-dimensional array. Rows and columns start at index 0. Each cell stores whether it has a mine, the number of mines beside it, and whether it is revealed or flagged.
 
 ### Move Tracking
 
@@ -72,13 +68,13 @@ Mines are placed randomly using `Math.random()` after the player's first reveal.
 
 ### Game Results
 
-When a player loses, the game state retains the location of the revealed mine and the remaining board information. This allows the gameplay and game review screens to display the final board without modifying the recorded moves.
+When the player loses, the engine keeps the location of the exploded mine and the rest of the board. This lets the review screen show the finished game without changing any moves.
 
 Completed games do not accept additional gameplay actions.
 
 ## Development Verification
 
-The initial game engine was checked independently during development, with all 36 logic checks passing. The submitted project does not include the separate automated test infrastructure.
+All 36 independent engine checks passed during Batch 3B. Those checks were run separately from the app, so there is no automated test framework in the project.
 
 TypeScript validation was also completed successfully using:
 
@@ -86,11 +82,11 @@ TypeScript validation was also completed successfully using:
 npm run typecheck
 ```
 
-Further gameplay verification will be performed manually using the Android emulator once the interactive game board is implemented.
+The next step after Batch 3B was to connect the engine to the board and test it on the Android emulator.
 
 ## Current Scope
 
-This development batch focuses on the core Minesweeper rules. The following features will be implemented separately:
+Batch 3B focused on the game rules. The following features were left for later batches:
 
 - Interactive game board
 - Touch controls
@@ -100,4 +96,4 @@ This development batch focuses on the core Minesweeper rules. The following feat
 - Saved games
 - Game history and statistics
 
-Keeping these responsibilities separate makes the application easier to understand, maintain and debug.
+I kept these features separate so changes to the interface would not require rewriting the game rules. See [Gameplay](Gameplay.md) and [Persistence](Persistence.md) for the later batches.

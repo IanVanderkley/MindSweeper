@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { Alert, AppState, BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator, Alert, AppState, BackHandler, Pressable, StyleSheet, Text, View,
+} from "react-native";
 import { Screen } from "../components/Screen";
 import { Card } from "../components/Card";
+import { BoardLegend } from "../components/BoardLegend";
 import { GameBoard } from "../components/GameBoard";
 import { GameResults } from "../components/GameResults";
 import { OptionButton } from "../components/OptionButton";
@@ -12,11 +15,17 @@ import { difficulties, type Difficulty } from "../constants/difficulties";
 import { colours } from "../constants/colours";
 import { typography } from "../constants/typography";
 import { chordCell, countFlags, createGame, revealCell, toggleFlag } from "../lib/minesweeper";
+import { usePractice } from "../context/PracticeContext";
+import type { SavedGame } from "../lib/saved-game";
+import { createGameId } from "../lib/game-history";
+import { loadSettings, type GameplaySettings } from "../lib/settings";
+import type { Position } from "../types/game";
 
 interface PracticeGameProps {
   difficulty: Difficulty;
   label: string;
   onReturn: () => void;
+  initialSavedGame: SavedGame | null;
 }
 
 // Format the timer as minutes and seconds, including leading zeroes.
@@ -26,30 +35,19 @@ function formatTime(seconds: number): string {
   return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
 }
 
-// Reuse the same confirmation for the screen button and Android system back.
-// Until local storage is implemented, leaving a game discards its progress.
-function confirmReturn(hasProgress: boolean, onReturn: () => void) {
-  if (!hasProgress) {
-    onReturn();
-    return;
-  }
-  Alert.alert(
-    "Leave Practice?",
-    "Your unfinished game will be lost. Return to Play?",
-    [
-      { text: "Cancel", style: "cancel" },
-      { text: "Leave Game", style: "destructive", onPress: onReturn },
-    ],
-  );
-}
-
-function PracticeGame({ difficulty, label, onReturn }: PracticeGameProps) {
-  // Keep one copy of the game in the screen. The board and its cells receive
-  // their data through props, so they always display the same game state.
-  const [game, setGame] = useState(() => createGame(difficulty));
-  const [flagMode, setFlagMode] = useState(false);
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [paused, setPaused] = useState(false);
+function PracticeGame({
+  difficulty, label, onReturn, initialSavedGame, settings,
+}: PracticeGameProps & { settings: GameplaySettings }) {
+  const { save, saveError, complete } = usePractice();
+  // Initialize only once. Subsequent Context updates must not reset an active board.
+  const [game, setGame] = useState(() => initialSavedGame?.game ?? createGame(difficulty));
+  const [gameId, setGameId] = useState(() => initialSavedGame?.gameId ?? createGameId());
+  const [flagMode, setFlagMode] = useState(initialSavedGame?.flagMode ?? false);
+  const [chordSelection, setChordSelection] = useState<Position | null>(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(initialSavedGame?.elapsedSeconds ?? 0);
+  const [paused, setPaused] = useState(initialSavedGame !== null);
+  const leaving = useRef(false);
+  const [busy, setBusy] = useState(false);
   // Reviewing a finished board is only a screen display choice, not a move.
   const [reviewing, setReviewing] = useState(false);
   const finished = game.status === "won" || game.status === "lost";
@@ -57,16 +55,36 @@ function PracticeGame({ difficulty, label, onReturn }: PracticeGameProps) {
   // Both counters come from the engine, so they cannot drift out of sync.
   const minesRemaining = game.mines - countFlags(game);
 
+  // Save unfinished moves or record the completed board. The provider orders
+  // writes and deduplicates completed games by ID.
+  useEffect(() => {
+    if (leaving.current) return;
+    if (finished) {
+      void complete({ id: gameId, game, elapsedSeconds, completedAt: new Date().toISOString() });
+    } else {
+      void save(hasProgress ? { gameId, game, elapsedSeconds, flagMode } : null);
+    }
+  }, [gameId, game, elapsedSeconds, flagMode, hasProgress, finished, save, complete]);
+
+  // Exit and Play Again retry the completed result before discarding the board.
+  function saveCurrentGame() {
+    if (finished) {
+      return complete({ id: gameId, game, elapsedSeconds, completedAt: new Date().toISOString() });
+    }
+    return save(hasProgress ? { gameId, game, elapsedSeconds, flagMode } : null);
+  }
+
   // The first reveal changes the status to playing. Flags on a ready board
   // do not start the clock. Clear the interval when paused, finished or
   // unmounted. Resuming starts another interval without resetting elapsed time.
   useEffect(() => {
-    if (game.status !== "playing" || paused) return;
+    if (game.status !== "playing" || paused || busy) return;
     const timer = setInterval(() => {
+      if (leaving.current) return;
       setElapsedSeconds((previous) => previous + 1);
     }, 1000);
     return () => clearInterval(timer);
-  }, [game.status, paused]);
+  }, [game.status, paused, busy]);
 
   // Practice remains paused after returning to the app. The player must
   // explicitly resume, so the clock does not run while they are away.
@@ -79,40 +97,57 @@ function PracticeGame({ difficulty, label, onReturn }: PracticeGameProps) {
     return () => subscription.remove();
   }, [hasProgress]);
 
-  // The hardware back button must use the same confirmation as our own
-  // navigation controls. Returning true prevents the default back action.
+  // Wait for the latest snapshot before leaving. If writing fails, keep the
+  // player on the current board so they can retry rather than lose progress.
+  async function returnToPlay() {
+    if (leaving.current) return;
+    leaving.current = true;
+    setBusy(true);
+    if (hasProgress) setPaused(true);
+    const success = await saveCurrentGame();
+    if (success) {
+      onReturn();
+    } else {
+      leaving.current = false;
+      setBusy(false);
+      Alert.alert("Could not save game", "Your game is still open. Return to Play again to retry.");
+    }
+  }
+
+  // Android system back and the visible back controls share the same behavior.
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       if (reviewing) {
         setReviewing(false);
       } else {
-        confirmReturn(hasProgress, onReturn);
+        void returnToPlay();
       }
       return true;
     });
     return () => subscription.remove();
-  }, [hasProgress, onReturn, reviewing]);
-
-  function returnToPlay() {
-    confirmReturn(hasProgress, onReturn);
-  }
+  });
 
   function handleBack() {
     if (reviewing) {
       setReviewing(false);
     } else {
-      returnToPlay();
+      void returnToPlay();
     }
   }
 
   function handleCellPress(row: number, column: number) {
-    if (finished || paused) return;
+    if (finished || paused || leaving.current) return;
     const cell = game.board[row][column];
 
     // A revealed number can be chorded. Flag Mode changes a tap on a covered
     // cell into a flag action; otherwise a tap reveals a covered cell.
     if (cell.isRevealed) {
-      setGame(chordCell(game, row, column));
+      if (settings.chording === "tap") {
+        setGame(chordCell(game, row, column));
+      } else {
+        // Selecting a clue is not a move. The Chord button performs the action.
+        setChordSelection(cell.adjacentMines > 0 ? { row, column } : null);
+      }
     } else if (flagMode) {
       setGame(toggleFlag(game, row, column));
     } else {
@@ -120,23 +155,44 @@ function PracticeGame({ difficulty, label, onReturn }: PracticeGameProps) {
     }
   }
 
+  function handleChord() {
+    if (finished || paused || leaving.current || !chordSelection) return;
+    setGame(chordCell(game, chordSelection.row, chordSelection.column));
+    setChordSelection(null);
+  }
+
   function handleCellLongPress(row: number, column: number) {
-    if (finished || paused) return;
+    if (finished || paused || leaving.current) return;
+    if (settings.flagging === "mode") return;
     setGame(toggleFlag(game, row, column));
   }
 
   // Reset all screen state when a fresh game is created.
-  function playAgain() {
-    setGame(createGame(difficulty));
-    setFlagMode(false);
-    setElapsedSeconds(0);
-    setPaused(false);
-    setReviewing(false);
+  async function playAgain() {
+    if (leaving.current) return;
+    leaving.current = true;
+    setBusy(true);
+    setPaused(true);
+    const success = finished ? await saveCurrentGame() : await save(null);
+    if (success) {
+      setGame(createGame(difficulty));
+      setGameId(createGameId());
+      setFlagMode(false);
+      setChordSelection(null);
+      setElapsedSeconds(0);
+      setPaused(false);
+      setReviewing(false);
+    } else {
+      Alert.alert("Could not start a new game", "Your current game is still open. Please try again.");
+    }
+    leaving.current = false;
+    setBusy(false);
   }
 
   function restartGame() {
+    if (leaving.current) return;
     if (!hasProgress) {
-      playAgain();
+      void playAgain();
       return;
     }
     Alert.alert(
@@ -144,7 +200,7 @@ function PracticeGame({ difficulty, label, onReturn }: PracticeGameProps) {
       "This will replace your current board with a new game of the same difficulty.",
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Restart", style: "destructive", onPress: playAgain },
+        { text: "Restart", style: "destructive", onPress: () => void playAgain() },
       ],
     );
   }
@@ -155,8 +211,8 @@ function PracticeGame({ difficulty, label, onReturn }: PracticeGameProps) {
       subtitle={finished ? undefined : `${label} · ${game.rows} × ${game.columns} · ${game.mines} mines`}
       stackScreen
     >
-      {/* Route all visible back controls through the confirmation. Disable
-          the iOS swipe-back gesture so it cannot bypass that confirmation. */}
+      {/* Route back controls through the save operation. Disable iOS swipe-back
+          so it cannot bypass saving the latest snapshot. */}
       <Stack.Screen
         options={{
           title: finished ? (reviewing ? "Review" : "Results") : "Practice",
@@ -174,12 +230,20 @@ function PracticeGame({ difficulty, label, onReturn }: PracticeGameProps) {
           ),
         }}
       />
+      {saveError ? (
+        <Card>
+          <Text style={typography.body}>Could not save your latest progress. Retry before leaving.</Text>
+          <PrimaryButton title="Retry Save" onPress={() => {
+            if (!leaving.current) void saveCurrentGame();
+          }} />
+        </Card>
+      ) : null}
       {finished && !reviewing ? (
         <GameResults
           game={game}
           label={label}
           duration={formatTime(elapsedSeconds)}
-          onPlayAgain={playAgain}
+          onPlayAgain={() => void playAgain()}
           onReview={() => setReviewing(true)}
         />
       ) : (
@@ -210,7 +274,7 @@ function PracticeGame({ difficulty, label, onReturn }: PracticeGameProps) {
           {!finished ? (
             <PrimaryButton
               title={paused ? "Resume Game" : "Pause Game"}
-              onPress={() => setPaused(!paused)}
+              onPress={() => { if (!leaving.current) setPaused(!paused); }}
             />
           ) : null}
           {!finished && paused ? (
@@ -227,46 +291,31 @@ function PracticeGame({ difficulty, label, onReturn }: PracticeGameProps) {
                 <OptionButton
                   title={flagMode ? "Flag Mode: On" : "Flag Mode: Off"}
                   selected={flagMode}
-                  onPress={() => setFlagMode(!flagMode)}
+                  onPress={() => { if (!leaving.current) setFlagMode(!flagMode); }}
                 />
               </View>
               <Text style={typography.caption}>
-                Tap reveal · Hold flag · Tap number chord
+                {settings.flagging === "longPress" ? "Tap reveal · Hold flag" : "Tap reveal · Use Flag Mode to flag"}
+                {settings.chording === "tap" ? " · Tap number chord" : " · Select number, then Chord"}
               </Text>
             </>
           ) : null}
+          {!finished && !paused && settings.chording === "button" ? (
+            <Card>
+              <Text style={typography.caption}>
+                {chordSelection ? `Selected clue: row ${chordSelection.row + 1}, column ${chordSelection.column + 1}` : "Tap a revealed number to select a clue."}
+              </Text>
+              {chordSelection ? <PrimaryButton title="Chord Selected Number" onPress={handleChord} /> : null}
+            </Card>
+          ) : null}
           <GameBoard
             game={game}
-            paused={paused}
+            paused={paused || busy}
             onCellPress={handleCellPress}
             onCellLongPress={handleCellLongPress}
           />
           {reviewing ? (
-            <Card>
-              <Text style={typography.section}>Board Legend</Text>
-              {/* Match the symbols and colours used by GameCell so players
-                  can understand the final board without guessing. */}
-              <View style={styles.legendRow}>
-                <View style={styles.legendItem}>
-                  <Text style={[styles.legendSymbol, { color: colours.success }]}>⚑</Text>
-                  <Text style={typography.caption}>Correct flag</Text>
-                </View>
-                <View style={styles.legendItem}>
-                  <Text style={[styles.legendSymbol, { color: colours.error }]}>⚑</Text>
-                  <Text style={typography.caption}>Incorrect flag</Text>
-                </View>
-              </View>
-              <View style={styles.legendRow}>
-                <View style={styles.legendItem}>
-                  <Text style={[styles.legendSymbol, { backgroundColor: colours.revealed }]}>✹</Text>
-                  <Text style={typography.caption}>Mine</Text>
-                </View>
-                <View style={styles.legendItem}>
-                  <Text style={[styles.legendSymbol, { backgroundColor: colours.destructive }]}>✹</Text>
-                  <Text style={typography.caption}>Exploded mine</Text>
-                </View>
-              </View>
-            </Card>
+            <BoardLegend />
           ) : null}
           {!finished ? (
             <View style={styles.controls}>
@@ -286,6 +335,7 @@ function PracticeGame({ difficulty, label, onReturn }: PracticeGameProps) {
 export default function PracticeScreen() {
   const router = useRouter();
   const { difficulty } = useLocalSearchParams<{ difficulty?: string }>();
+  const { savedGame, loading, loadError } = usePractice();
 
   // Validate the route before creating a game. A separate game component
   // avoids calling hooks conditionally and resets state if difficulty changes.
@@ -303,11 +353,22 @@ export default function PracticeScreen() {
     );
   }
 
+  if (loading || loadError) {
+    return (
+      <Screen title="Practice Game" stackScreen>
+        {loading ? <ActivityIndicator color={colours.text} /> : (
+          <PrimaryButton title="Return to Play" onPress={() => router.replace("/")} />
+        )}
+      </Screen>
+    );
+  }
+
   return (
-    <PracticeGame
+    <PracticeEntry
       key={selected.id}
       difficulty={selected.id}
       label={selected.label}
+      initialSavedGame={savedGame}
       onReturn={() => {
         if (router.canGoBack()) {
           router.back();
@@ -317,6 +378,55 @@ export default function PracticeScreen() {
       }}
     />
   );
+}
+
+// Capture the entry snapshot once. Finishing a game clears Context but must
+// not unmount its results or review screen. Reject mismatched direct routes.
+function PracticeEntry(props: PracticeGameProps) {
+  const [initialSavedGame] = useState(props.initialSavedGame);
+  const [settings, setSettings] = useState<GameplaySettings | null>(null);
+  const [settingsError, setSettingsError] = useState(false);
+  const [retry, setRetry] = useState(0);
+
+  // Read preferences once when opening a game, including recovered games.
+  useEffect(() => {
+    let active = true;
+    async function readSettings() {
+      setSettingsError(false);
+      try {
+        const value = await loadSettings();
+        if (active) setSettings(value);
+      } catch {
+        if (active) setSettingsError(true);
+      }
+    }
+    void readSettings();
+    return () => { active = false; };
+  }, [retry]);
+  if (initialSavedGame && initialSavedGame.game.difficulty !== props.difficulty) {
+    return (
+      <Screen title="Saved Practice Game" stackScreen>
+        <Card>
+          <Text style={typography.body}>Return to Play to resume or replace your saved game.</Text>
+        </Card>
+        <PrimaryButton title="Return to Play" onPress={props.onReturn} />
+      </Screen>
+    );
+  }
+  if (!settings) {
+    return (
+      <Screen title="Practice Game" stackScreen>
+        {settingsError ? (
+          <Card>
+            <Text style={typography.body}>Gameplay settings could not be loaded.</Text>
+            <PrimaryButton title="Retry" onPress={() => setRetry((previous) => previous + 1)} />
+            <PrimaryButton title="Return to Play" onPress={props.onReturn} />
+          </Card>
+        ) : <ActivityIndicator color={colours.text} />}
+      </Screen>
+    );
+  }
+  return <PracticeGame {...props} initialSavedGame={initialSavedGame} settings={settings} />;
 }
 
 const styles = StyleSheet.create({
@@ -335,18 +445,5 @@ const styles = StyleSheet.create({
   },
   counterValue: { color: colours.text, fontSize: 20, fontWeight: "700" },
   counterLabel: { color: colours.secondaryText, fontSize: 11, textAlign: "center" },
-  legendRow: { flexDirection: "row", gap: 8 },
-  legendItem: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6 },
-  legendSymbol: {
-    width: 26,
-    height: 26,
-    borderRadius: 3,
-    backgroundColor: colours.covered,
-    color: colours.text,
-    fontSize: 17,
-    fontWeight: "700",
-    textAlign: "center",
-    textAlignVertical: "center",
-  },
   pausedTitle: { color: colours.warning, fontSize: 16, fontWeight: "700" },
 });

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { ActivityIndicator, Alert, Image, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Screen } from "../../components/Screen";
@@ -10,11 +10,14 @@ import { BoardPreview } from "../../components/BoardPreview";
 import { colours } from "../../constants/colours";
 import { difficulties, type Difficulty } from "../../constants/difficulties";
 import { typography } from "../../constants/typography";
+import { usePractice } from "../../context/PracticeContext";
 
 type GameMode = "practice" | "ranked";
 
 export default function PlayScreen() {
   const router = useRouter();
+  const { savedGame, loading, loadError, reload, save } = usePractice();
+  const opening = useRef(false);
   const [mode, setMode] = useState<GameMode>("practice");
   const [difficulty, setDifficulty] = useState<Difficulty>("beginner");
 
@@ -23,10 +26,33 @@ export default function PlayScreen() {
   const selectedDifficulty =
     difficulties.find((item) => item.id === difficulty) ?? difficulties[0];
 
+  async function openPractice(selected: Difficulty, replaceSaved: boolean) {
+    if (opening.current || loading || loadError) return;
+    opening.current = true;
+    try {
+      if (replaceSaved && !(await save(null))) {
+        Alert.alert("Could not replace game", "Your saved game has not been replaced. Please try again.");
+        return;
+      }
+      router.push({ pathname: "/practice", params: { difficulty: selected } });
+    } finally {
+      opening.current = false;
+    }
+  }
+
   function startPractice() {
-    // Only the difficulty ID crosses the navigation boundary. The destination
-    // can look up the settings itself rather than passing the entire board.
-    router.push({ pathname: "/practice", params: { difficulty } });
+    if (savedGame) {
+      Alert.alert(
+        "Replace Saved Game?",
+        "Starting a new Practice game will discard your unfinished game.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Replace", style: "destructive", onPress: () => void openPractice(difficulty, true) },
+        ],
+      );
+    } else {
+      void openPractice(difficulty, false);
+    }
   }
 
   return (
@@ -90,10 +116,36 @@ export default function PlayScreen() {
               {selectedDifficulty.label} · {selectedDifficulty.rows} × {selectedDifficulty.columns} · {selectedDifficulty.mines} mines
             </Text>
           </View>
-          <PrimaryButton title="Start Practice Game" onPress={startPractice} />
-          <Text style={typography.caption}>
-            Development preview: the game board is not yet interactive.
-          </Text>
+          {loading ? (
+            <ActivityIndicator color={colours.text} />
+          ) : loadError ? (
+            <Card>
+              <Text style={typography.body}>Saved game could not be read. Your data has not been replaced.</Text>
+              <PrimaryButton title="Retry" onPress={() => void reload()} />
+              <OptionButton title="Discard Unreadable Save" selected={false} onPress={() => {
+                Alert.alert("Discard Saved Game?", "This permanently removes the unfinished game.", [
+                  { text: "Cancel", style: "cancel" },
+                  { text: "Discard", style: "destructive", onPress: async () => {
+                    if (await save(null)) await reload();
+                    else Alert.alert("Could not discard game", "Please try again.");
+                  } },
+                ]);
+              }} />
+            </Card>
+          ) : (
+            <>
+              {savedGame ? (
+                <Card>
+                  <Text style={typography.section}>Unfinished Practice Game</Text>
+                  <Text style={typography.body}>
+                    {difficulties.find((item) => item.id === savedGame.game.difficulty)?.label} · {savedGame.game.moveCount} moves
+                  </Text>
+                  <PrimaryButton title="Resume Game" onPress={() => void openPractice(savedGame.game.difficulty, false)} />
+                </Card>
+              ) : null}
+              <PrimaryButton title="Start Practice Game" onPress={startPractice} />
+            </>
+          )}
         </>
       ) : (
         <Card>

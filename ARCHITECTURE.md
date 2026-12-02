@@ -1,10 +1,10 @@
 # MindSweeper Architecture
 
-**Course:** CPRG303, Mobile Application Development  
-**Developer:** Ian Vanderkley  
-**Project:** MindSweeper  
-**Platforms:** Android and iOS 
-**Stage:** Phase 1 architecture, updated during Phase 2 and Phase 3
+- **Course:** CPRG303, Mobile Application Development
+- **Developer:** Ian Vanderkley
+- **Project:** MindSweeper
+- **Platforms:** Android and iOS (Android tested; iOS untested)
+- **Stage:** Phase 1 architecture, updated during Phase 2 and Phase 3
 
 ## 1. Project Overview
 
@@ -38,13 +38,13 @@ The phone will handle normal gameplay. Online services will only be needed for f
 | React Native StyleSheet | Styling the screens |
 | `@expo/vector-icons` | Icons throughout the app |
 | React Native Pressable and ScrollView | Tap, hold, button-based zoom, and board scrolling |
-| `expo-sqlite` | Saving games, results, and move history locally |
-| AsyncStorage | Control preferences and other settings |
-| Supabase Auth | Player accounts and sign-in |
-| Supabase PostgreSQL | Online game history, profiles, and rankings |
-| Supabase Edge Functions | Secure Ranked operations and AI requests |
-| OpenAI API | Chatbot and coaching explanations |
-| Expo Haptics and audio support | Optional vibration and game sounds |
+| AsyncStorage | Implemented: unfinished Practice games, recent final boards, lifetime totals and gameplay settings |
+| React Native FlatList | Implemented: recent game history list |
+| Supabase Auth | Planned: player accounts and sign-in |
+| Supabase PostgreSQL | Planned: online game history, profiles, and rankings |
+| Supabase Edge Functions | Planned: secure Ranked operations and AI requests |
+| OpenAI API | Planned: chatbot and coaching explanations |
+| Expo Haptics and audio support | Deferred: optional vibration and game sounds |
 
 I'll confirm compatible package versions when I set up the Expo project. Google Sign-In is part of the longer-term plan, so it may need additional setup later.
 
@@ -66,9 +66,9 @@ Expo Router will handle the tabs and separate screens for gameplay, results, sig
 
 Players will be able to choose how they place flags. One option will be tapping to reveal and holding to flag. The other will use a button to switch between revealing and flagging. Chording will also have two options: tapping a revealed number or using a separate Chord button.
 
-All Practice boards now fit the available width initially and support zoom buttons, Fit / Center, and scrolling. This is especially useful for Expert Mode with its 30 columns. I am using built-in React Native components instead of implementing pinch-to-zoom and custom panning for the assignment. See [Gameplay.md](docs/phase-3/Gameplay.md) for the implemented controls, scope changes, and validation.
+All Practice boards now fit the available width initially and support zoom buttons, Fit / Center, and scrolling. This is especially useful for Expert Mode with its 30 columns. I went with built-in React Native components instead of pinch-to-zoom and custom panning. See [Gameplay.md](docs/phase-3/Gameplay.md) for the implemented controls, scope changes, and validation.
 
-Sound effects and haptic feedback will be optional, with separate switches in Settings. Both platforms will use touch input, network detection, and app background events. The game doesn't need GPS, camera access, or biometric authentication.
+Sound effects and haptic feedback are deferred. Gameplay control preferences are implemented and saved locally. The app uses touch input and app background events; online connectivity handling remains planned. The game doesn't need GPS, camera access, or biometric authentication.
 
 ## 5. Minesweeper Gameplay
 
@@ -97,17 +97,17 @@ At the end of a game, players will see whether they won or lost, their time, dif
 
 ## 6. Offline Practice, History, and Cloud Saves
 
-Practice Mode will always work without an account or internet connection. Players can pause manually, and the game will pause automatically when the app goes into the background. **The board will stay visible while Practice is paused**, but the timer will stop and players won't be able to reveal or flag squares until they resume. If tapping the board can resume the game, that first tap won't also make a move.
+Practice Mode will always work without an account or internet connection. Players can pause manually, and the game will pause automatically when the app goes into the background. **The board will stay visible while Practice is paused**, but the timer will stop and players won't be able to reveal or flag squares until they resume. The player must use Resume Game before making another move.
 
-I'll use SQLite to save the current board and actions as the player goes, so an unfinished Practice game can be reopened after the app closes. Recovered games will open paused. AsyncStorage will hold settings such as the chosen control scheme, sound, and haptics.
+I switched from SQLite to AsyncStorage in Batch 3D. The unfinished game is saved as JSON with its board, ID, move count, time and Flag Mode. It opens paused when resumed. Practice Context shares saved progress between screens and keeps writes in order. Settings are also saved using AsyncStorage.
 
 ### Statistics and history
 
-I want players to keep their lifetime results without saving every move forever. The app will keep basic summaries of completed games, including total games, wins and losses, win rates by difficulty and mode, and best and average winning times. Detailed moves and board records will be kept for the latest **100 completed games**.
+Practice lifetime totals include games, wins, losses, win rates by difficulty and best and average winning times. The latest **100 completed Practice games** retain their final boards, IDs, outcome, move count, time and completion date. Full move-by-move replays are deferred. Each cell is encoded compactly to keep the history value small.
 
-Deleting older detailed records won't remove lifetime statistics. Games that haven't been synced must also be kept until they're uploaded successfully.
+I store the history and lifetime totals under one key. Removing an old board does not change the lifetime totals. A queue for records that have not synced online is still planned and will be needed for reliable cloud recovery.
 
-### Synchronization
+### Synchronization (planned, not implemented in Batch 3D)
 
 When someone is signed in and online, completed Practice results will sync to Supabase. Each game will have its own ID, so retrying an upload won't create duplicates. The plan is to sync lifetime summaries and the latest 100 detailed records between devices, although full synchronization may be completed after the initial MVP.
 
@@ -222,7 +222,7 @@ If time gets tight, I'll simplify or postpone advanced online and AI features be
 
 ## 12. Main Architecture Decisions
 
-This section explains why I chose the main parts of the app and what I considered instead. These are development plans, not features that have already been completed.
+These are the main decisions behind the app, including changes I made during development. Online features are still planned unless noted otherwise.
 
 ### 12.1 One codebase for both platforms
 
@@ -242,11 +242,11 @@ A fixed board that always fits the phone screen would be simpler, but Expert squ
 
 ### 12.5 Local saves for Practice Mode
 
-I chose SQLite for games and AsyncStorage for settings because the main game needs to work offline. Saving everything in Supabase would be easier to manage in one place, but players couldn't practice without internet. Local storage also means I need to handle restoring unfinished games and syncing results later.
+I originally chose SQLite for games and AsyncStorage for settings. I switched to AsyncStorage for both in 3D because I do not need relational queries for one saved game and a limited history. It follows the Week 9 Local Storage examples and avoids adding another dependency. Cloud sync is still planned.
 
 ### 12.6 Keeping lifetime results without unlimited detail
 
-I'll keep basic game summaries for lifetime statistics and detailed histories for the latest 100 games. Saving every move forever would eventually take up unnecessary space. The main thing to get right is protecting lifetime totals and games that haven't synced before deleting older detailed records.
+Practice keeps lifetime totals and the last 100 final boards in one JSON value. Removing an old board does not affect the totals. Full move history and protection of records that have not synced online are left for later. See [Persistence.md](docs/phase-3/Persistence.md).
 
 ### 12.7 Supabase for accounts and private data
 
@@ -274,7 +274,7 @@ I could try to develop the full Ranked and AI systems from the start, but that w
 
 ## 13. Keeping This Document Updated
 
-These are my plans at the start of development. If a technology, feature, or deadline changes during implementation, I'll update this document and record the work through GitHub Issues and my Kanban board.
+This document started as my plan for the app. I am updating it as I finish features or change the original plan. I will keep tracking those changes through GitHub Issues and my Kanban board.
 
 ## 14. Design Files and Development Workflow
 

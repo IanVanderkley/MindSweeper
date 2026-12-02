@@ -2,11 +2,9 @@
 
 **PLAY. LEARN. IMPROVE.**
 
-MindSweeper is a mobile Minesweeper application developed for CPRG303 — Mobile Application Development at SAIT.
+MindSweeper is my individual project for CPRG303 (Mobile Application Development) at SAIT. I want to make a Minesweeper game that helps players practise, see how they're improving, learn the logic behind moves and eventually compete in Ranked Mode.
 
-The application is designed to help players practise Minesweeper, track their improvement, learn logical deductions, and compete through Ranked Mode.
-
-Practice Mode is designed to work offline without requiring an account. The application will be free to use, with no advertisements or in-app purchases.
+Practice works offline without an account. The app will be free, with no ads or in-app purchases.
 
 ## Developer
 
@@ -20,6 +18,7 @@ Practice Mode is designed to work offline without requiring an account. The appl
 - TypeScript
 - React Native StyleSheet
 - Expo Vector Icons
+- AsyncStorage (local persistence)
 
 ## Installation and Setup
 
@@ -53,13 +52,13 @@ Press `a` in the Expo terminal to launch the application on a running Android em
 
 Alternatively, scan the QR code using a compatible Expo Go installation.
 
-### TypeScript Validation
+### Check TypeScript
 
 ```bash
 npm run typecheck
 ```
 
-### Dependency Validation
+### Check Dependencies
 
 ```bash
 npx expo install --check
@@ -67,15 +66,22 @@ npx expo install --check
 
 ## Environment Variables
 
-The current application foundation does not require environment variables. This section will be updated when online services are implemented.
+Practice does not need any environment variables right now. I will update this section when the online features are added.
 
 ## Development Status
 
-Phase 3 — Application Development
+I am currently working on Phase 3 (App Development).
 
-The current development foundation includes application branding, shared UI components, five-tab navigation, difficulty selection, and stack navigation.
+Working so far:
 
-The core Minesweeper engine has been implemented separately from the interface. Interactive gameplay, persistence, statistics, authentication, Ranked Mode, and coaching are planned for subsequent development batches.
+- Five main tabs and navigation between screens.
+- Practice on Beginner, Intermediate and Expert.
+- Pause, resume and recovery of unfinished games.
+- Lifetime statistics and the last 100 completed boards.
+- Read-only board review and saved gameplay settings.
+- Offline Practice without an account.
+
+I have tested Practice on the Android emulator, including in airplane mode. I have not tested iOS yet. Accounts, online storage, Ranked and Coaching are still to come.
 
 ## Phase 2 Design Materials
 
@@ -89,6 +95,8 @@ The core Minesweeper engine has been implemented separately from the interface. 
 
 - [Architecture](ARCHITECTURE.md)
 - [Game Engine](docs/phase-3/GameEngine.md)
+- [Gameplay](docs/phase-3/Gameplay.md)
+- [Persistence and scope changes](docs/phase-3/Persistence.md)
 - [GitHub Kanban Board](https://github.com/users/IanVanderkley/projects/1)
 - [GitHub Issues](https://github.com/IanVanderkley/MindSweeper/issues)
 
@@ -98,5 +106,5 @@ The core Minesweeper engine has been implemented separately from the interface. 
 - [Expo Documentation](https://docs.expo.dev/) — Application framework and development tools.
 - [React Native Documentation](https://reactnative.dev/docs/getting-started) — Native components and application development.
 - [Expo Router Documentation](https://docs.expo.dev/router/introduction/) — File-based navigation.
+- [AsyncStorage documentation](https://react-native-async-storage.github.io/async-storage/) — Local storage API.
 - [Expo Starter License](docs/EXPO-STARTER-LICENSE)
-
