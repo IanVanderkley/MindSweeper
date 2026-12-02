@@ -4,14 +4,17 @@ import { colours } from "../constants/colours";
 interface PrimaryButtonProps {
   title: string;
   onPress: () => void;
+  disabled?: boolean;
 }
 
-export function PrimaryButton({ title, onPress }: PrimaryButtonProps) {
+export function PrimaryButton({ title, onPress, disabled = false }: PrimaryButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
+      disabled={disabled}
+      accessibilityState={{ disabled }}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.button, disabled && styles.disabled, pressed && styles.pressed]}
     >
       <Text style={styles.label}>{title}</Text>
     </Pressable>
@@ -27,6 +30,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  disabled: { opacity: 0.5 },
   pressed: { opacity: 0.8 },
   label: { color: colours.text, fontSize: 14, fontWeight: "700", textAlign: "center" },
 });

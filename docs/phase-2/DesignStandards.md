@@ -2,13 +2,13 @@
 
 ## Overview
 
-This document defines the visual standards for MindSweeper so the screens stay consistent when the app is developed. The standards are based on the existing [interface scope](InterfaceScope.md), [user flows](UserFlows.md), and [screen mockups](../../design/mockups/).
+These are the design standards I planned for MindSweeper in Phase 2. They are based on my [interface scope](InterfaceScope.md), [user flows](UserFlows.md), and [screen mockups](../../design/mockups/). For implementation changes, see [Gameplay](../phase-3/Gameplay.md) and [Persistence](../phase-3/Persistence.md).
 
-MindSweeper uses a dark interface with red accents. The game board remains the main focus, while the surrounding screens use the same fonts, colours, buttons, cards, and navigation style. These are the default designs for Android and iOS.
+I wanted a dark interface with red accents and the game board as the main focus. The fonts, colours, buttons, cards and navigation should be consistent across Android and iOS.
 
 ## 1. Typography
 
-MindSweeper uses Roboto Condensed for prominent headings and Roboto for regular interface text. This keeps titles recognizable while making instructions, buttons, and game information easy to read. I used YouTube's colours and typography as inspiration for MindSweeper's design, adapting them to fit my application.
+I chose Roboto Condensed for larger headings and Roboto for regular text to keep things easy to read. I used YouTube's colours and typography as inspiration for the design.
 
 | Text role | Font | Size | Weight | Where it is used |
 |---|---|---:|---:|---|
@@ -26,7 +26,7 @@ These sizes reflect the current mockups. In React Native, font sizes will use th
 
 ## 2. Colour Palette
 
-The following colours are used across the current mockups. Hex codes define the default palette; players can change supported colours in Colour Customization.
+These are the default colours in my mockups. Colour Customization is part of the Phase 2 plan.
 
 | Role | Colour | Hex code | Usage |
 |---|---|---|---|
@@ -78,7 +78,7 @@ MindSweeper also has its own branding and rank artwork. These files will be reus
 - [Master emblem](../../design/assets/branding/master-emblem.svg)
 - [Gold II emblem](../../design/assets/branding/gold-ii-emblem.svg)
 
-I plan to use AI to create the remaining rank emblems in the same style as the existing designs 
+I plan to use AI to create the remaining rank emblems in the same style as the existing designs.
 
 ## 5. Layout and Shared Components
 
@@ -99,7 +99,7 @@ The same button styles, cards, headings, and spacing will be reused across Pract
 
 ## 6. States and Feedback
 
-The app will communicate changes using the same visual rules across screens:
+I want feedback to look consistent across screens:
 
 - Selected modes, tabs, and settings use the red accent and a visible selected state. Unselected options use grey.
 - Disabled controls will appear different from active controls so players can easily tell which options are unavailable.
@@ -113,4 +113,4 @@ The app will communicate changes using the same visual rules across screens:
 
 The [37 screen mockups](../../design/mockups/) are the visual reference for implementation. When screens are built in React Native, shared colours, text styles, spacing, buttons, and cards will be defined in reusable styles.
 
-Any changes to the default design will be reflected in these standards so new screens remain consistent with the rest of MindSweeper.
+I will keep track of changes to the design as I build the app so new screens stay consistent with the rest of MindSweeper.

@@ -2,13 +2,13 @@
 
 ## Overview
 
-MindSweeper is a mobile Minesweeper game with offline Practice Mode, online Ranked Mode, statistics, AI Coaching, a leaderboard, and player accounts. The flows below explain what players are trying to do, the choices they make, and how they move through the app.
+These are the user flows I planned in Phase 2 for MindSweeper: offline Practice, online Ranked, statistics, AI Coaching, leaderboard and accounts. They show what the player sees and where they go next. See [Gameplay](../phase-3/Gameplay.md) and [Persistence](../phase-3/Persistence.md) for changes made during development.
 
-The two main user stories cover playing Practice Mode without an account or internet connection and signing in to play Ranked matches that count toward a player's rank. The remaining flows cover saved games, statistics, Coaching, the leaderboard, settings, and account management.
+My two main user stories are playing Practice without an account or internet, and signing in to play Ranked. The other flows cover the features that go along with those two modes.
 
 ## How navigation works
 
-MindSweeper will have five main tabs: Play, Statistics, Coaching, Leaderboard, and Profile. The app will open on the Play tab with Practice Mode already selected. Settings will be accessed through Profile instead of having its own tab.
+I planned five main tabs: Play, Statistics, Coaching, Leaderboard and Profile. The app opens on Play with Practice selected. Settings is accessed through Profile rather than having its own tab.
 
 Navigation will work in three ways:
 
@@ -16,7 +16,7 @@ Navigation will work in three ways:
 - **Stack navigation:** Players open screens such as gameplay, game details, Sign In, or Settings, then use Back to return.
 - **Confirmation screens or dialogs:** The app asks for confirmation before actions such as replacing a saved game, discarding guest history, or deleting an account.
 
-Each linked diagram shows the screens involved and the paths a player can take between them.
+I included a diagram for each flow to show how the screens connect.
 
 ## Flow 1 — Start and finish a Practice game
 
@@ -32,7 +32,7 @@ During a game, the player will see the board, timer, mine/flag counter, and cont
 
 After a win or loss, the result screen will show the difficulty, time, moves, and flags. The player can play again, review the final board, return to Play, or request AI analysis. Selecting AI analysis will lead to Coaching, which requires sign-in. Practice Mode will remain available to guests without an account.
 
-**Navigation used:** Play tab → full-screen game in a stack → result screen → Play, Game Details, or Coaching.
+**Navigation:** Play tab → full-screen game in a stack → result screen → Play, Game Details, or Coaching.
 
 ## Flow 2 — Pause, resume, or replace a saved Practice game
 
@@ -46,7 +46,7 @@ When a Practice game is paused, the board will remain visible, but the timer wil
 
 When the player returns, the Play tab will show a Resume Game option. If they start a new Practice game instead, a confirmation will appear before the saved game is replaced. Cancel will keep the unfinished game, while Replace will start a new game and remove the previous session.
 
-**Navigation used:** Full-screen game stack, Play tab, and a confirmation screen/dialog for replacing a saved game.
+**Navigation:** Full-screen game stack, Play tab, and a confirmation screen/dialog for replacing a saved game.
 
 ## Flow 3 — Enter Ranked, complete placements, and see a result
 
@@ -60,11 +60,11 @@ Ranked Mode will require both a signed-in account and an internet connection. Pl
 
 Every Ranked match will use Intermediate difficulty (16 × 16, 40 mines). New players will complete 10 placement matches before seeing their starting rank. The placement screen will show their progress, such as 5/10 completed. After placements, the Ranked Lobby will display their rank badge, rank name, RP, progress to the next division, global position, and a Start Match button.
 
-After a match ends, the result will be checked before any RP change is finalized. The results screen will show the win or loss and any RP change. The player can then start another match or return to Ranked. RP will remain hidden until all 10 placement matches are complete.
+After a match ends, the result will be checked before any RP change is saved. The results screen will show the win or loss and any RP change. The player can then start another match or return to Ranked. RP will remain hidden until all 10 placement matches are complete.
 
 If a Ranked match is interrupted, the board will be hidden while the game is paused or in the background. Unlike Practice, a Ranked match will have a total allowance of 24 hours of paused time.
 
-**Navigation used:** Play tab → an account/offline decision screen, or Ranked Lobby/Placements in the stack → gameplay → results → Ranked.
+**Navigation:** Play tab → an account/offline decision screen, or Ranked Lobby/Placements in the stack → gameplay → results → Ranked.
 
 ## Flow 4 — Check statistics and review a previous game
 
@@ -80,7 +80,7 @@ Ranked Statistics will display games played, wins, losses, win rate, current ran
 
 From Game History, the player can select a completed game to review its final board. The Game Details screen will show revealed numbers, mines, flags, and incorrectly placed flags. This screen is for reviewing the game, so the player cannot make more moves. Zoom and centre controls will be available for viewing the board.
 
-**Navigation used:** Statistics tab → mode selection → Game History and Game Details in a stack → Back.
+**Navigation:** Statistics tab → mode selection → Game History and Game Details in a stack → Back.
 
 ## Flow 5 — Ask the AI Coach a question or review a finished game
 
@@ -96,7 +96,7 @@ A completed-game report will show what the player did well, what they could impr
 
 Coaching will require a signed-in account and an internet connection. Each player will have 10 AI requests per day, with the limit resetting at 00:00 UTC. The Coaching screen will show the number of requests remaining. Players who are signed out, offline, or out of requests will see a message explaining why they cannot continue. Live AI hints will not be available during Ranked games.
 
-**Navigation used:** Coaching tab → Chat or Report in the stack; a finished Practice result can also lead into the report flow.
+**Navigation:** Coaching tab → Chat or Report in the stack; a finished Practice result can also lead into the report flow.
 
 ## Flow 6 — View the Master leaderboard and personal global rank
 
@@ -108,11 +108,11 @@ Coaching will require a signed-in account and an internet connection. Each playe
 
 The public leaderboard will list current Master players only. Each row will show the player's position, username, and RP. The Master emblem will appear near the top of the page.
 
-Players below Master will not appear on the public Master leaderboard. However, signed-in players who have finished placements will still see their own global position. This personal global rank is separate from the public Master list.
+Players below Master will not appear on the public Master leaderboard. However, signed-in players who have finished placements will still see their own global position. Their global position is separate from the public Master list.
 
 Guests will be able to view the Master leaderboard, but the personal ranking area will say “Sign in to see your global position.” Signed-in players who have not finished placements will see their placement progress instead of a global position.
 
-**Navigation used:** Leaderboard tab, with Sign In opening in a stack if the guest chooses to sign in.
+**Navigation:** Leaderboard tab, with Sign In opening in a stack if the guest chooses to sign in.
 
 ## Flow 7 — Create an account, sign in, and decide what happens to guest history
 
@@ -128,7 +128,7 @@ The Sign In screen will include an Enter Password field, a show/hide password bu
 
 If the player has saved Practice history as a guest, they will be asked to choose Keep My Practice History or Discard Guest History after signing in. Choosing Discard Guest History will open a second confirmation, with the option to Cancel. Guest history will only be discarded after the player confirms. The player will then reach their signed-in Profile or the feature they originally selected.
 
-**Navigation used:** Profile tab or account-required screen → Sign In/Sign Up in a stack → guest history decision/confirmation → signed-in Profile or the requested feature.
+**Navigation:** Profile tab or account-required screen → Sign In/Sign Up in a stack → guest history decision/confirmation → signed-in Profile or the requested feature.
 
 ## Flow 8 — Change game settings and colours
 
@@ -146,7 +146,7 @@ The Colour Customization screen will let players change the colours of numbers, 
 
 The Coaching Preferences screen will allow signed-in players to choose their preferred hint level, explanation length, and whether to include board examples.
 
-**Navigation used:** Profile tab → Settings in a stack → Colour Customization, Ranked Notifications, or Account Settings → Back.
+**Navigation:** Profile tab → Settings in a stack → Colour Customization, Ranked Notifications, or Account Settings → Back.
 
 ## Flow 9 — Update account details or delete an account
 
@@ -162,5 +162,4 @@ The Edit Username screen will show the current username, a field for entering a 
 
 Signing out will return the player to the guest experience, where Practice Mode will still be available without an account.
 
-**Navigation used:** Profile tab → Settings → Account Settings in a stack, with a confirmation screen for deletion.
-
+**Navigation:** Profile tab → Settings → Account Settings in a stack, with a confirmation screen for deletion.
