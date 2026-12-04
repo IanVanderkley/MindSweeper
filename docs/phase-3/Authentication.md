@@ -58,4 +58,4 @@ I decided to leave password recovery and custom SMTP out of the MVP so I can foc
 
 The profile migration was checked for RLS, grants and the unique index. Testing duplicate usernames through two separate accounts and testing on iOS are still outstanding. The Supabase security advisor also flagged its automatic RLS event-trigger function and disabled leaked-password protection; these project-level warnings still need review. Native auth sessions are stored in AsyncStorage, as in the Week 12 example, rather than encrypted storage. The existing Expo dependency audit warnings remain unchanged.
 
-Ranked and Coaching will require an account when those features are added. Practice, history and settings are still shared on the device, not synced to a player's account.
+Ranked and AI Coaching now require an account and a completed player profile. Practice, history and settings are still shared on the device, not synced to a player's account.

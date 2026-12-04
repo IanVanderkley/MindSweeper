@@ -70,7 +70,7 @@ export function PlayerProfileDetails({ userId, requestedUsername }: PlayerProfil
     return (
       <>
         <Text style={typography.title}>{profile.username}</Text>
-        <Text style={typography.caption}>Online profile ready. Ranked and Coaching are coming later.</Text>
+        <Text style={typography.caption}>Online profile ready. You can now play Ranked and use AI Coaching.</Text>
       </>
     );
   }

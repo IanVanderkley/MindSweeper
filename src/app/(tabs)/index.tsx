@@ -153,10 +153,9 @@ export default function PlayScreen() {
           <Text style={typography.section}>Competitive Minesweeper</Text>
           <Text style={typography.body}>Intermediate · 16 × 16 · 40 mines</Text>
           <Text style={typography.body}>
-            Ranked is not available in this development build. Practice remains
-            available without an account.
+            Review the Ranked rules and check your account before playing.
           </Text>
-          <PrimaryButton title="Return to Practice" onPress={() => setMode("practice")} />
+          <PrimaryButton title="Open Ranked Lobby" onPress={() => router.push("/ranked")} />
         </Card>
       )}
     </Screen>

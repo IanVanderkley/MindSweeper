@@ -5,6 +5,7 @@ import { Screen } from "../../components/Screen";
 import { Card } from "../../components/Card";
 import { BoardLegend } from "../../components/BoardLegend";
 import { GameBoard } from "../../components/GameBoard";
+import { GameCoaching } from "../../components/GameCoaching";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { colours } from "../../constants/colours";
 import { typography } from "../../constants/typography";
@@ -80,6 +81,7 @@ export default function GameDetailsScreen() {
           </Card>
           <GameBoard key={record.id} game={record.game} paused onCellPress={ignoreCellPress} onCellLongPress={ignoreCellPress} />
           <BoardLegend />
+          <GameCoaching record={record} />
         </>
       )}
       <PrimaryButton title="Back to History" onPress={returnToHistory} />
