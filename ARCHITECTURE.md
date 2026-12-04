@@ -4,13 +4,15 @@
 - **Developer:** Ian Vanderkley
 - **Project:** MindSweeper
 - **Platforms:** Android and iOS (Android tested; iOS untested)
-- **Stage:** Phase 1 architecture, updated during Phase 2 and Phase 3
+- **Stage:** Phase 3 MVP, updated from the original Phase 1/2 plan
+
+For the consolidated changes from the original Phase 2 plan, see [ScopeChanges.md](docs/phase-3/ScopeChanges.md). For the current verification record, see [Testing.md](docs/phase-3/Testing.md).
 
 ## 1. Project Overview
 
 MindSweeper is a Minesweeper app I'm building for Android and iOS. I want the game itself to be the main focus, with a few extra features that help players practice and see how they're improving. It will have two modes. Practice Mode will work offline without an account, while Ranked Mode will require an account and an internet connection.
 
-I'm also planning AI coaching. Players will be able to ask Minesweeper questions, get feedback after a game, and eventually request hints while practising. Live hints won't be available during Ranked games.
+AI Coaching includes a Minesweeper chatbot and feedback on completed Practice games. Live Practice hints are deferred, and the server blocks AI requests when an unfinished Ranked match exists at reservation time.
 
 The app will be free, with no ads or purchases, and won't be published to an app store for this course.
 
@@ -24,9 +26,9 @@ The app will have three main parts:
 
 1. **The mobile app:** Screens, navigation, game controls, settings, and the Minesweeper engine.
 2. **Local storage:** Saved games, game history, and player settings that work without internet.
-3. **Online services:** Supabase for accounts, cloud data, and Ranked Mode, with an Edge Function to handle requests to the OpenAI API.
+3. **Online services:** Supabase for accounts, profiles, Ranked Mode, the leaderboard and coaching quotas, with an Edge Function to handle requests to the OpenAI API.
 
-The phone will handle normal gameplay. Online services will only be needed for features such as signing in, syncing data, playing Ranked, or using AI coaching.
+The phone will handle normal gameplay. Online services will only be needed for features such as signing in, playing Ranked, viewing the online leaderboard, or using AI coaching.
 
 ## 3. Tools and Dependencies
 
@@ -41,13 +43,13 @@ The phone will handle normal gameplay. Online services will only be needed for f
 | AsyncStorage | Implemented: unfinished Practice games, recent final boards, lifetime totals and gameplay settings |
 | React Native FlatList | Implemented: recent game history list |
 | Supabase Auth | Implemented: email accounts, confirmation, sign-in and sign-out |
-| Supabase PostgreSQL | Implemented: private player profiles; online game history and rankings planned |
+| Supabase PostgreSQL | Implemented: player profiles, private Ranked records, leaderboard RPC and coaching quotas; Practice cloud sync deferred |
 | React Hook Form and Zod | Implemented: account form validation |
-| Supabase Edge Functions | Planned: secure Ranked operations and AI requests |
-| OpenAI API | Planned: chatbot and coaching explanations |
+| Supabase Edge Functions | Implemented: authenticated AI requests (Ranked uses PostgreSQL RPCs) |
+| OpenAI API | Implemented: chatbot and completed Practice feedback |
 | Expo Haptics and audio support | Deferred: optional vibration and game sounds |
 
-I'll confirm compatible package versions when I set up the Expo project. Google Sign-In is part of the longer-term plan, so it may need additional setup later.
+The installed package versions are recorded in package.json and package-lock.json. Google Sign-In is deferred.
 
 ## 4. Navigation and Mobile Controls
 
@@ -58,10 +60,10 @@ The app will have five main tabs:
 | Play | Practice and Ranked Mode, difficulty selection, and starting a game |
 | Statistics | Win rates, game history, best times, and board reviews |
 | Coaching | AI chat and post-game feedback |
-| Leaderboard | Public Master rankings and a placed player's own global position |
-| Profile | Account details, current rank, and Settings |
+| Leaderboard | Public Omniscient rankings and a placed player's own global position |
+| Profile | Account details, username and Settings; competitive rank is shown in Ranked and Leaderboard |
 
-Expo Router will handle the tabs and separate screens for gameplay, results, sign-in, and Settings. I'll hide the bottom tabs during a game to give the board more room. Guests can play Practice Mode and view local statistics, but will need to sign in for Ranked Mode or coaching. Anyone can view the Master leaderboard. After their placements, signed-in players can also see their own global position, even if they are below Master.
+Expo Router will handle the tabs and separate screens for gameplay, results, sign-in, and Settings. I'll hide the bottom tabs during a game to give the board more room. Guests can play Practice Mode and view local statistics, but will need to sign in for Ranked Mode or coaching. Anyone can view the Omniscient leaderboard. After their placements, signed-in players can also see their own global position, even if they are below Omniscient.
 
 ### Game controls
 
@@ -69,7 +71,7 @@ Players will be able to choose how they place flags. One option will be tapping 
 
 All Practice boards now fit the available width initially and support zoom buttons, Fit / Center, and scrolling. This is especially useful for Expert Mode with its 30 columns. I went with built-in React Native components instead of pinch-to-zoom and custom panning. See [Gameplay.md](docs/phase-3/Gameplay.md) for the implemented controls, scope changes, and validation.
 
-Sound effects and haptic feedback are deferred. Gameplay control preferences are implemented and saved locally. The app uses touch input and app background events; online connectivity handling remains planned. The game doesn't need GPS, camera access, or biometric authentication.
+Sound effects and haptic feedback are deferred. Gameplay control preferences are implemented and saved locally. The app uses touch input and app background events; Ranked checks connectivity when starting, resuming and settling; continuous monitoring is deferred. The game doesn't need GPS, camera access, or biometric authentication.
 
 ## 5. Minesweeper Gameplay
 
@@ -118,20 +120,18 @@ If someone plays as a guest and then signs in, the app will ask whether they wan
 
 I use Supabase Auth for email and password accounts instead of building my own login system. Registration, email confirmation, sign-in and sign-out are implemented. Google Sign-In is deferred.
 
-Players confirm a username with 3 to 20 letters, numbers or underscores after signing in. The database enforces uniqueness regardless of capitalization. Usernames are not public yet. Username changes, password recovery and account deletion are deferred. Native sessions use AsyncStorage, following the Week 12 example; it is not encrypted storage.
+Players confirm a username with 3 to 20 letters, numbers or underscores after signing in. The database enforces uniqueness regardless of capitalization. Profiles are private; eligible leaderboard usernames are public through a limited RPC. Username changes, password recovery and account deletion are deferred. Native sessions use AsyncStorage, following the Week 12 example; it is not encrypted storage.
 
-Supabase PostgreSQL will store online data. These are the main tables I'm planning:
+Supabase PostgreSQL stores online data. These are the implemented tables:
 
 | Table | Purpose |
 |---|---|
 | `profiles` | Implemented: player IDs and unique usernames, currently private |
-| `game_results` | Completed-game summaries |
-| `game_details` | Board snapshots and move history |
-| `rankings` | RP, placements, current rank, and demotion protection |
-| `ranked_sessions` | Unfinished Ranked games and recovery state |
-| `coaching_requests` | AI request usage if needed for limits and tracking |
+| `ranked_private.rankings` | RP, placements and demotion protection (implemented) |
+| `ranked_private.matches` | Match identity, completion status and result receipt (implemented); full recovery planned |
+| `coaching_usage` | Per-player UTC daily request counter |
 
-I use Row Level Security so players can only read and create their own profile. Other private tables will use the same ownership principle. The public leaderboard will show usernames and RP for eligible Master players, not private account details. RP changes will be handled by the backend rather than letting the app update the ranking table directly.
+I use Row Level Security so players can only read and create their own profile. Ranked and quota tables deny direct player access. Restricted RPCs check ownership or server authorization. The public leaderboard returns only usernames, RP and positions for eligible Omniscient players; placed players can also read their own global position. RP changes are handled by the backend.
 
 Signing out clears the local login session. Practice data stays on the device and is shared between guest and signed-in use until account-specific synchronization is implemented. Account deletion will require confirmation and a trusted backend operation to remove the account's active records. Any provider backup retention would follow the provider's policies.
 
@@ -141,26 +141,30 @@ Ranked Mode will require an account and an internet connection. Every match will
 
 ### Placement matches and RP
 
-Players will start placements at **1,000 hidden RP** and complete 10 placement games before their first rank and RP are shown. A placement win adds 40 RP and a loss removes 40 RP. After placements, wins and losses will change RP by 20. Negative RP is allowed, and game completion time won't change the points awarded. The backend will check the match result before making the RP change final.
+Players will start placements at **1,000 hidden RP** and complete 10 placement games before their first rank and RP are shown. A placement win adds 40 RP and a loss removes 40 RP. After placements, wins and losses will change RP by 20. Negative RP is allowed, and game completion time won't change the points awarded. The backend checks the authenticated player and match identity, calculates RP and prevents duplicate settlement. The mobile client reports the outcome; individual board moves are not verified by the server.
 
-| Rank | Division I | Division II | Division III |
+The mobile ladder uses the same eight tier names as the INTP302 project, but keeps the simpler fixed-RP rules and three divisions per tier.
+
+| Rank | Division III | Division II | Division I |
 |---|---|---|---|
-| Bronze | Below 100 RP | 100 to 199 | 200 to 299 |
-| Silver | 300 to 399 | 400 to 499 | 500 to 599 |
-| Gold | 600 to 699 | 700 to 799 | 800 to 899 |
-| Platinum | 900 to 999 | 1,000 to 1,099 | 1,100 to 1,199 |
-| Diamond | 1,200 to 1,299 | 1,300 to 1,399 | 1,400 to 1,499 |
-| Master | 1,500 RP and above | | |
+| Copper | Below 100 RP | 100 to 199 | 200 to 299 |
+| Bronze | 300 to 399 | 400 to 499 | 500 to 599 |
+| Silver | 600 to 699 | 700 to 799 | 800 to 899 |
+| Gold | 900 to 999 | 1,000 to 1,099 | 1,100 to 1,199 |
+| Platinum | 1,200 to 1,299 | 1,300 to 1,399 | 1,400 to 1,499 |
+| Emerald | 1,500 to 1,599 | 1,600 to 1,699 | 1,700 to 1,799 |
+| Diamond | 1,800 to 1,899 | 1,900 to 1,999 | 2,000 to 2,099 |
+| Omniscient | 2,100 RP and above | | |
 
-Division I is the lowest division within each rank. Bronze I also includes negative RP. Master has no divisions or upper limit, and only current Master players appear in the **public leaderboard list**. Players in lower ranks will still have a personal global position once they finish placements. Dropping below 1,500 RP removes Master status and public leaderboard eligibility immediately.
+Division III is the lowest division within each rank and Division I is the highest. Copper III also includes negative RP. Omniscient has no divisions or upper limit, and only current Omniscient players appear in the public leaderboard list after placements. Players in lower ranks will still have a personal global position once they finish placements. Dropping below 2,100 RP removes Omniscient status and public leaderboard eligibility immediately.
 
 ### Demotion protection
 
-Protection will only apply when dropping out of a major rank below Master, not when moving between divisions. For example, a player at Gold I with 600 RP can lose a match and drop to 580 RP while still displaying Gold I. If they lose again without recovering, they'll be demoted. If they win enough RP to get back to 600, their protection resets. The backend will save this protection state separately from RP. Master has no protection.
+Protection will only apply when dropping out of a major rank below Omniscient, not when moving between divisions. For example, a player at Gold III with 900 RP can lose a match and drop to 880 RP while still displaying Gold III. If they lose again without recovering, they'll be demoted. If they win enough RP to get back to 900, their protection resets. The backend will save this protection state separately from RP. Omniscient has no protection.
 
 ### Disconnects and unfinished games
 
-Players will only be allowed one unfinished Ranked game at a time. If the connection drops or the app goes into the background, the board will be hidden and the game timer will pause. This is different from Practice Mode, where the board stays visible while paused.
+Players can have one unfinished Ranked game at a time. Match creation locks the ranking row and rejects a second start rather than returning the existing match ID. If a paused match is settled elsewhere, the player can return to the lobby without forfeiting again. In the current MVP, manual pause or backgrounding hides the board and pauses the timer. Resuming and settling require a connection; continuous connection monitoring is planned. Closing the app leaves an unfinished server match that must be forfeited before another can start. This is different from Practice Mode, where the board stays visible while paused.
 
 The longer-term recovery system will let players resume on the same device. Each match will have **24 hours of total paused time**, even if it is interrupted more than once. Resuming stops that allowance from being used but doesn't reset it. The backend will track session status and paused time using server timestamps. When the allowance runs out, the match will be forfeited and the appropriate RP deducted. Players can also choose to forfeit, with confirmation.
 
@@ -168,13 +172,13 @@ Match results must only be processed once, even if the app retries the same requ
 
 ### Limits of the first version
 
-Basic Ranked Mode, RP, and the leaderboard are part of the Phase 3 plan. Fully automated recovery is a later step. Even with backend-controlled scoring, a modified app could still submit dishonest gameplay. A more secure competitive system would need stronger server-side validation, which is outside the first version's scope.
+Basic Ranked Mode, RP, and the leaderboard are implemented in Phase 3. Fully automated recovery is a later step. Even with backend-controlled scoring, a modified app could still submit dishonest gameplay. A more secure competitive system would need stronger server-side validation, which is outside the first version's scope.
 
 ## 9. AI Coaching
 
-The coaching features are meant to help people learn Minesweeper, not play the game for them. I'm planning a general chatbot, feedback after completed games, and optional hints during Practice Mode. All AI features will require a signed-in account and internet access. Ranked Mode won't offer live hints.
+The coaching features are meant to help people learn Minesweeper, not play the game for them. The MVP includes a general chatbot and completed Practice game feedback. AI requests require a signed-in account, completed profile and internet access. Guests can read tips and local final-board counts. Live hints are deferred.
 
-### How hints will work
+### Future hints (deferred from the MVP)
 
 I'll start with a basic TypeScript analysis system that can check Minesweeper rules and prove straightforward deductions. It will only use information a player could actually see, rather than looking at hidden mines or treating every placed flag as correct.
 
@@ -182,13 +186,13 @@ The OpenAI model will explain findings that the analysis system has checked. It 
 
 The longer-term hint system will have three levels: a nudge toward the relevant area, an explanation of the logic, and the specific square if its safety is proven. The levels will come from one request where AI generation is needed, so revealing the next level won't use another request. Hints will be cleared if the board changes.
 
-Post-game feedback can use game statistics and selected moves, but it will distinguish what the player could have known during the game from what is clear only after seeing the finished board.
+Implemented post-game feedback uses difficulty, outcome, time, move count and deterministic final-board totals. No move history is available, so the coach cannot determine the exact cause of a loss.
 
 ### API access and limits
 
-The app will send AI requests through a Supabase Edge Function, with the OpenAI API key kept on the server. The backend will check the account, validate the request, and enforce a limit of **10 AI requests per account per UTC day**, resetting at **00:00 UTC**. Chat messages, post-game reviews, and generated hint sequences will all count toward the same limit. Failed requests that never return a usable response shouldn't use up the player's allowance.
+The app sends AI requests through an authenticated Supabase Edge Function, with the OpenAI API key kept on the server. The backend verifies the account and profile, validates the request, and atomically reserves one of **10 AI requests per account per UTC day**, resetting at **00:00 UTC**. Chat questions and post-game feedback share the limit. Status checks are free; reserved requests count even if the provider fails. Both coaching screens can refresh the allowance without consuming a request.
 
-If the AI service is unavailable or the player has used their requests, Practice Mode will still work normally. The first coaching release will focus on a working chatbot and basic post-game explanations. More advanced board analysis will be added only after it can be tested properly.
+If the AI service is unavailable or the player has used their requests, Practice Mode will still work normally. The first coaching release includes a working chatbot and basic post-game explanations. More advanced board analysis will be added only after it can be tested properly.
 
 ## 10. Testing Plan
 
@@ -200,10 +204,10 @@ For Phase 3, I will prioritize manual gameplay and application testing on Androi
 | Controls | Taps, holds, flag mode, chording, zoom, and panning without accidental reveals |
 | Offline Practice | Playing in airplane mode, pausing with the board visible but inactive, and restoring a saved game after closing the app |
 | Statistics | Correct lifetime totals even after older detailed records are removed |
-| Cloud saves | Retrying uploads without duplicates or losing unsynced games |
+| Cloud saves (deferred) | Retrying uploads without duplicates or losing unsynced games |
 | Accounts | Sign-in, privacy rules, and preventing access to other players' records |
-| Ranked Mode | Placements, RP, divisions, protection, Master eligibility, and forfeits |
-| AI coaching | Verified simple deductions, request limits, and handling API errors |
+| Ranked Mode | Placements, RP, divisions, protection, Omniscient eligibility, and forfeits |
+| AI coaching | Chat responses, final-board counts, request limits, and handling API errors |
 
 As the solver develops, I also want a set of known board situations with correct answers. The longer-term target is 50 to 100 examples, including situations where no guaranteed move can be proven.
 
@@ -214,7 +218,7 @@ My main goal is to finish a reliable Minesweeper game instead of getting halfway
 | Priority | What I'm aiming to finish |
 |---|---|
 | 1. Core game | Three difficulties, controls, chording, timer, results, offline Practice, saved games, and local statistics |
-| 2. Basic online features | Email/password accounts, basic Ranked Mode, RP, leaderboard, and initial online game records |
+| 2. Basic online features | Email/password accounts, basic Ranked Mode, RP, leaderboard, and private Ranked match records |
 | 3. Initial coaching | AI chatbot, simple post-game feedback, and basic deterministic analysis |
 
 More complete cloud synchronization, Google Sign-In, automatic 24-hour Ranked recovery, three-level hints, and advanced solving are planned additions. Full replay, multiplayer, achievements, and stronger anti-cheat are future ideas rather than Phase 3 requirements.
@@ -223,7 +227,7 @@ If time gets tight, I'll simplify or postpone advanced online and AI features be
 
 ## 12. Main Architecture Decisions
 
-These are the main decisions behind the app, including changes I made during development. Online features are still planned unless noted otherwise.
+These are the main decisions behind the app, including changes I made during development. The initial online features are implemented; deferred features are identified separately.
 
 ### 12.1 One codebase for both platforms
 
@@ -243,7 +247,7 @@ A fixed board that always fits the phone screen would be simpler, but Expert squ
 
 ### 12.5 Local saves for Practice Mode
 
-I originally chose SQLite for games and AsyncStorage for settings. I switched to AsyncStorage for both in 3D because I do not need relational queries for one saved game and a limited history. It follows the Week 9 Local Storage examples and avoids adding another dependency. Cloud sync is still planned.
+I originally chose SQLite for games and AsyncStorage for settings. I switched to AsyncStorage for both in 3D because I do not need relational queries for one saved game and a limited history. It follows the Week 9 Local Storage examples and avoids adding another dependency. Cloud sync is deferred from the Phase 3 MVP.
 
 ### 12.6 Keeping lifetime results without unlimited detail
 
@@ -259,15 +263,15 @@ I chose fixed RP changes instead of ranking players by completion speed because 
 
 ### 12.9 Rank protection and match recovery
 
-Major-rank protection needs to be stored separately from RP because a player can temporarily have fewer points than their displayed rank requires. I also want interrupted matches to share one 24-hour pause allowance. Calculating rank only from RP or starting a fresh 24 hours after every disconnect would be simpler, but neither would follow the rules I've planned. Both features need extra backend work, so full recovery will come after basic Ranked Mode.
+Major-rank protection needs to be stored separately from RP because a player can temporarily have fewer points than their displayed rank requires. I also want interrupted matches to share one 24-hour pause allowance. Calculating rank only from RP or starting a fresh 24 hours after every disconnect would be simpler, but neither would follow the rules I've planned. Major-rank protection is implemented; the 24-hour recovery allowance is deferred.
 
-### 12.10 Checking AI hints before explaining them
+### 12.10 Checking AI hints before explaining them (future scope)
 
-I don't want the chatbot to claim a square is safe just because its answer sounds convincing. A small deterministic solver will check the move first, and the AI will explain results it can support. Asking the model to solve a board directly would be quicker, but the risk of wrong advice is too high. The first version will only cover deductions I've actually tested.
+I don't want the chatbot to claim a square is safe just because its answer sounds convincing. A small deterministic solver will check the move first, and the AI will explain results it can support. Asking the model to solve a board directly would be quicker, but the risk of wrong advice is too high. The MVP does not generate live hints. It uses deterministic counts from completed boards and general AI explanations.
 
 ### 12.11 Keeping AI keys and usage limits on the backend
 
-I'll use an Edge Function instead of calling OpenAI directly from the app. That keeps the API key off the phone and lets me enforce account-based request limits. It takes more backend work, but a public mobile API key would be much harder to protect and could lead to unexpected costs.
+I use an Edge Function instead of calling OpenAI directly from the app. That keeps the API key off the phone and lets me enforce account-based request limits. It takes more backend work, but a public mobile API key would be much harder to protect and could lead to unexpected costs.
 
 ### 12.12 Building the game before expanding features
 
