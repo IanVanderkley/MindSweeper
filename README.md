@@ -18,7 +18,9 @@ Practice works offline without an account. The app will be free, with no ads or 
 - TypeScript
 - React Native StyleSheet
 - Expo Vector Icons
-- AsyncStorage (local persistence)
+- AsyncStorage (local persistence and login sessions)
+- Supabase Auth and PostgreSQL
+- React Hook Form and Zod (form validation)
 
 ## Installation and Setup
 
@@ -66,7 +68,9 @@ npx expo install --check
 
 ## Environment Variables
 
-Practice does not need any environment variables right now. I will update this section when the online features are added.
+Practice does not need any environment variables. To use accounts and online profiles, copy `.env.example` to `.env.local` and fill in the Supabase project URL and publishable key. These values can be found in the project dashboard under Connect. Do not use a secret key or database password in the app.
+
+The built-in Supabase email service has recipient and rate limits. A confirmed demo account will be provided separately for grading. Password recovery and custom SMTP are deferred.
 
 ## Development Status
 
@@ -80,8 +84,10 @@ Working so far:
 - Lifetime statistics and the last 100 completed boards.
 - Read-only board review and saved gameplay settings.
 - Offline Practice without an account.
+- Email registration, confirmation, sign-in, sign-out and saved login sessions.
+- Database-backed player profiles with unique usernames.
 
-I have tested Practice on the Android emulator, including in airplane mode. I have not tested iOS yet. Accounts, online storage, Ranked and Coaching are still to come.
+I have tested Practice on the Android emulator, including in airplane mode. I have not tested iOS yet. I have also completed the basic authentication and profile checks on Android. Ranked, Coaching and full cross-device Practice sync are still to come.
 
 ## Phase 2 Design Materials
 
@@ -97,6 +103,7 @@ I have tested Practice on the Android emulator, including in airplane mode. I ha
 - [Game Engine](docs/phase-3/GameEngine.md)
 - [Gameplay](docs/phase-3/Gameplay.md)
 - [Persistence and scope changes](docs/phase-3/Persistence.md)
+- [Authentication and profiles](docs/phase-3/Authentication.md)
 - [GitHub Kanban Board](https://github.com/users/IanVanderkley/projects/1)
 - [GitHub Issues](https://github.com/IanVanderkley/MindSweeper/issues)
 
@@ -107,4 +114,6 @@ I have tested Practice on the Android emulator, including in airplane mode. I ha
 - [React Native Documentation](https://reactnative.dev/docs/getting-started) — Native components and application development.
 - [Expo Router Documentation](https://docs.expo.dev/router/introduction/) — File-based navigation.
 - [AsyncStorage documentation](https://react-native-async-storage.github.io/async-storage/) — Local storage API.
+- [Supabase React Native quickstart](https://supabase.com/docs/guides/auth/quickstarts/react-native) — Authentication setup.
+- [Sign-up form assignment](https://github.com/IanVanderkley/Sign-Up-Form-with-validation) — Form validation patterns.
 - [Expo Starter License](docs/EXPO-STARTER-LICENSE)

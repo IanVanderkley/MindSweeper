@@ -20,7 +20,7 @@ export function Screen({ title, subtitle, children, stackScreen = false }: Scree
       style={styles.safeArea}
       edges={stackScreen ? ["left", "right", "bottom"] : ["top", "left", "right"]}
     >
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.heading}>
           <Text accessibilityRole="header" style={typography.title}>{title}</Text>
           {subtitle ? <Text style={typography.caption}>{subtitle}</Text> : null}
