@@ -40,8 +40,9 @@ The phone will handle normal gameplay. Online services will only be needed for f
 | React Native Pressable and ScrollView | Tap, hold, button-based zoom, and board scrolling |
 | AsyncStorage | Implemented: unfinished Practice games, recent final boards, lifetime totals and gameplay settings |
 | React Native FlatList | Implemented: recent game history list |
-| Supabase Auth | Planned: player accounts and sign-in |
-| Supabase PostgreSQL | Planned: online game history, profiles, and rankings |
+| Supabase Auth | Implemented: email accounts, confirmation, sign-in and sign-out |
+| Supabase PostgreSQL | Implemented: private player profiles; online game history and rankings planned |
+| React Hook Form and Zod | Implemented: account form validation |
 | Supabase Edge Functions | Planned: secure Ranked operations and AI requests |
 | OpenAI API | Planned: chatbot and coaching explanations |
 | Expo Haptics and audio support | Deferred: optional vibration and game sounds |
@@ -107,7 +108,7 @@ Practice lifetime totals include games, wins, losses, win rates by difficulty an
 
 I store the history and lifetime totals under one key. Removing an old board does not change the lifetime totals. A queue for records that have not synced online is still planned and will be needed for reliable cloud recovery.
 
-### Synchronization (planned, not implemented in Batch 3D)
+### Synchronization (deferred from the current MVP)
 
 When someone is signed in and online, completed Practice results will sync to Supabase. Each game will have its own ID, so retrying an upload won't create duplicates. The plan is to sync lifetime summaries and the latest 100 detailed records between devices, although full synchronization may be completed after the initial MVP.
 
@@ -115,24 +116,24 @@ If someone plays as a guest and then signs in, the app will ask whether they wan
 
 ## 7. Accounts, Database, and Security
 
-I'll use Supabase Auth for email and password accounts instead of building my own login system. Google Sign-In is also planned, but it isn't essential for the first working version.
+I use Supabase Auth for email and password accounts instead of building my own login system. Registration, email confirmation, sign-in and sign-out are implemented. Google Sign-In is deferred.
 
-Each account will have a public username with 3 to 20 letters, numbers, or underscores. Usernames will be unique regardless of capitalization, and players will only be able to change theirs once every 30 days. The app will support password resets, sign-out, and account deletion. Login sessions will use appropriate secure storage on the phone.
+Players confirm a username with 3 to 20 letters, numbers or underscores after signing in. The database enforces uniqueness regardless of capitalization. Usernames are not public yet. Username changes, password recovery and account deletion are deferred. Native sessions use AsyncStorage, following the Week 12 example; it is not encrypted storage.
 
 Supabase PostgreSQL will store online data. These are the main tables I'm planning:
 
 | Table | Purpose |
 |---|---|
-| `profiles` | Player IDs and public usernames |
+| `profiles` | Implemented: player IDs and unique usernames, currently private |
 | `game_results` | Completed-game summaries |
 | `game_details` | Board snapshots and move history |
 | `rankings` | RP, placements, current rank, and demotion protection |
 | `ranked_sessions` | Unfinished Ranked games and recovery state |
 | `coaching_requests` | AI request usage if needed for limits and tracking |
 
-I'll use Row Level Security so players can only access their own private records. The public leaderboard will show usernames and RP for eligible Master players, not private account details. RP changes will be handled by the backend rather than letting the app update the ranking table directly.
+I use Row Level Security so players can only read and create their own profile. Other private tables will use the same ownership principle. The public leaderboard will show usernames and RP for eligible Master players, not private account details. RP changes will be handled by the backend rather than letting the app update the ranking table directly.
 
-Signing out will clear synchronized account data stored on that device without silently deleting unsynced games. Account deletion will require confirmation and a trusted backend operation to remove the account's active records. Any provider backup retention would follow the provider's policies.
+Signing out clears the local login session. Practice data stays on the device and is shared between guest and signed-in use until account-specific synchronization is implemented. Account deletion will require confirmation and a trusted backend operation to remove the account's active records. Any provider backup retention would follow the provider's policies.
 
 ## 8. Ranked Mode
 
