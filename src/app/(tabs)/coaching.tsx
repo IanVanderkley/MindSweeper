@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Screen } from "../../components/Screen";
 import { Card } from "../../components/Card";
@@ -112,26 +112,30 @@ export default function CoachingScreen() {
   const { user, isLoading, isConfigured } = useAuth();
   const router = useRouter();
   return (
-    <Screen title="Coaching" subtitle="Learn the logic behind each move.">
-      <Card>
-        <Text style={typography.section}>Minesweeper basics</Text>
-        <Text style={typography.body}>Each revealed number tells you how many mines are in the surrounding squares, including diagonals.</Text>
-        <Text style={typography.body}>If you have correctly identified all mines next to a revealed number, the remaining adjacent squares are safe.</Text>
-      </Card>
-      {isLoading ? <ActivityIndicator color={colours.accent} /> : !isConfigured ? (
-        <Card><Text style={typography.body}>Online coaching is not configured on this device.</Text></Card>
-      ) : !user ? (
+    // Keep the scrollable coaching controls reachable above the keyboard.
+    <KeyboardAvoidingView behavior="padding" style={styles.keyboardArea}>
+      <Screen title="Coaching" subtitle="Learn the logic behind each move.">
         <Card>
-          <Text style={typography.section}>Account required</Text>
-          <Text style={typography.body}>Sign in to ask the AI coach up to ten questions per day.</Text>
-          <PrimaryButton title="Sign In" onPress={() => router.push("/sign-in")} />
-          <PrimaryButton title="Create Account" onPress={() => router.push("/sign-up")} />
+          <Text style={typography.section}>Minesweeper basics</Text>
+          <Text style={typography.body}>Each revealed number tells you how many mines are in the surrounding squares, including diagonals.</Text>
+          <Text style={typography.body}>If you have correctly identified all mines next to a revealed number, the remaining adjacent squares are safe.</Text>
         </Card>
-      ) : <CoachChat key={user.id} />}
-    </Screen>
+        {isLoading ? <ActivityIndicator color={colours.accent} /> : !isConfigured ? (
+          <Card><Text style={typography.body}>Online coaching is not configured on this device.</Text></Card>
+        ) : !user ? (
+          <Card>
+            <Text style={typography.section}>Account required</Text>
+            <Text style={typography.body}>Sign in to ask the AI coach up to ten questions per day.</Text>
+            <PrimaryButton title="Sign In" onPress={() => router.push("/sign-in")} />
+            <PrimaryButton title="Create Account" onPress={() => router.push("/sign-up")} />
+          </Card>
+        ) : <CoachChat key={user.id} />}
+      </Screen>
+    </KeyboardAvoidingView>
   );
 }
 const styles = StyleSheet.create({
+  keyboardArea: { flex: 1, backgroundColor: colours.background },
   input: { backgroundColor: colours.raised, color: colours.text, borderColor: colours.border, borderWidth: 1,
     borderRadius: 9, padding: 12, minHeight: 90, textAlignVertical: "top" },
   message: { backgroundColor: colours.raised, borderRadius: 9, padding: 12, gap: 6 },
