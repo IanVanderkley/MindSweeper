@@ -1,35 +1,47 @@
-# Phase 3 — MVP Scope Changes
+# Phase 3 — Scope Changes
 
-## What I kept
+## Project Overview
 
-My main goal was to deliver a Minesweeper app that works offline for Practice and gives players a way to compete and learn online. I kept the five main tabs, the dark red and charcoal design, the three Practice difficulties, saved games, statistics, account registration, Ranked placements and rating progression, the leaderboard, and basic AI Coaching.
+My main goal was to deliver a complete mobile Minesweeper application that allows players to practice offline while providing opportunities to compete and improve online.
 
-The original [interface scope](../phase-2/InterfaceScope.md), [user flows](../phase-2/UserFlows.md), and [mockups](../../design/mockups/) are still in the repository as Phase 2 design references. They show what I originally planned, not a promise that every screen was built exactly as drawn.
+The final application retains the five main navigation tabs, the dark red and charcoal design, three Practice difficulties, saved games, statistics, account registration, Ranked progression, the leaderboard and AI Coaching.
 
-## Changes to the original plan
+The original [Interface Scope](../phase-2/InterfaceScope.md), [User Flows](../phase-2/UserFlows.md) and [Mockups](../../design/mockups/) remain in the repository as Phase 2 design references. These documents represent my original vision for MindSweeper, while the following sections explain how the application evolved throughout development.
 
-| Area | Original plan | What I delivered and why |
+## Changes to the Original Plan
+
+| Area | Original Plan | Final Implementation and Reasoning |
 |---|---|---|
-| Local storage | SQLite for games; AsyncStorage for settings | Used AsyncStorage for both. JSON is enough for one unfinished game and a limited history, and this follows the storage approach covered in class without adding another database dependency. |
-| Board controls | Zoom buttons, pinch-to-zoom and panning | Kept zoom buttons, Fit / Center and scrolling. This gives players access to the larger boards with simpler touch handling. Both flagging and chording preferences are implemented. |
-| Practice history | Detailed move history and game review | Retained the latest 100 final boards, plus lifetime totals per difficulty. This keeps storage manageable and allows read-only review without storing every move. |
-| Cloud synchronization | Sync Practice history and allow guest history import or discard | Practice data stays on the device and is shared across guest and signed-in use. The backend stores profiles, Ranked results and coaching quotas. I prioritized those online features instead of implementing conflict resolution and account-specific Practice history. |
-| Accounts | Email authentication, password recovery, username editing and deletion | Email registration, confirmation, sign-in, sign-out, saved sessions and unique usernames are implemented. Password recovery, username changes, account deletion, Google sign-in and custom SMTP are deferred. Recovery links required additional native deep-link and authentication work; a confirmed grading account avoids the default email recipient limits. |
-| Ranked ladder | Bronze through Master, three divisions | Uses Copper, Bronze, Silver, Gold, Platinum, Emerald, Diamond and Omniscient, matching the tier names of my related INTP302 project. Mobile keeps three divisions (III to I), 100 RP per division and fixed RP changes. Omniscient starts at 2,100 RP. |
-| Ranked recovery and security | Checked results, continuous connection monitoring and a cumulative 24-hour pause allowance | Ranked pauses and resumes within the current app session, with a hidden board and server connection checks. Closing the app requires forfeiting the unfinished match before starting another. The backend controls rating changes and prevents duplicate settlement, but the client reports outcomes; move-by-move verification and full recovery are deferred to keep the competitive MVP manageable. |
-| Ranked statistics | Dedicated Ranked history, win rate, fastest win and highest rank | The lobby and leaderboard show placement progress, current rank, RP and personal global position. Detailed Ranked statistics and historical bests are deferred; Practice statistics remain complete. |
-| Leaderboard | Master-only public list | The public list now shows up to 100 Omniscient players by RP. All players who finish placements can see their personal global position. Placement players are excluded. |
-| AI Coaching | Chatbot, live three-level Practice hints and detailed board analysis | Implemented a chatbot, local final-board counts and optional AI feedback on completed Practice games. A final snapshot cannot establish the order of moves, guesses or cause of a loss. Live hints, replay analysis and coaching preferences are deferred so the feedback remains tied to the available data. |
-| Coaching quota | Ten successful requests per UTC day; failed requests do not count | Ten reserved requests per account per UTC day, shared by chat and post-game feedback. A provider failure after reservation still counts, preventing repeated failed requests from bypassing the limit. Refreshing the allowance does not count. |
-| Settings | Control preferences, colours, sound, vibration and notifications | Saved flagging and chording preferences are implemented. Colour customization, sound, haptics, Ranked reminders and coaching preferences are deferred so I could finish and test the core gameplay. |
-| Platforms | Android and iOS | Developed and tested on an Android emulator. The codebase targets both platforms, but I have not verified iOS. Store distribution is outside the course MVP. |
+| Local Storage | SQLite for games and AsyncStorage for settings. | I chose AsyncStorage for both. The application's storage requirements did not justify introducing a separate relational database, and this approach aligns with the local storage concepts covered in class. |
+| Board Controls | Zoom buttons, pinch-to-zoom and panning. | Implemented zoom buttons, Fit / Center, scrolling and customizable flagging and chording controls. Pinch-to-zoom was deferred because I do not have access to a physical Android device to properly evaluate multi-touch interactions. |
+| Practice History | Detailed move history and game review. | The application retains the latest 100 completed boards alongside lifetime statistics for each difficulty. This keeps storage requirements manageable while allowing players to review their completed games. |
+| Cloud Synchronization | Synchronize Practice history and allow players to import or discard guest history. | Practice data remains local to the device. Cloud synchronization would require additional work involving account-specific storage, duplicate prevention and resolving conflicting data between devices. |
+| Account Management | Email authentication, password recovery, username editing and account deletion. | Email registration, confirmation, sign-in, sign-out, persistent sessions and unique player usernames are implemented. Password recovery, username changes, account deletion, Google Sign-In and custom SMTP were deferred due to the additional authentication, security and testing requirements. |
+| Ranked Ladder | Bronze through Master, with three divisions per rank. | The ranking system now uses Copper, Bronze, Silver, Gold, Platinum, Emerald, Diamond and Omniscient, matching the rank names from my INTP302 project. The mobile implementation retains fixed RP changes, three divisions per rank below Omniscient and 100 RP per division. Omniscient begins at 2,100 RP. |
+| Ranked Recovery and Security | Validated results, continuous connection monitoring and a cumulative 24-hour pause allowance. | Ranked matches support pausing and resuming within the current application session, with the board hidden while paused. Closing the application requires the unfinished match to be forfeited. The backend manages RP and prevents duplicate settlement, but match outcomes are still reported by the client. Full match recovery and server-side gameplay verification remain future improvements. |
+| Ranked Statistics | Dedicated Ranked history, win rate, fastest victory and highest achieved rank. | The Ranked lobby and leaderboard display placement progress, current rank, RP and personal global position. More detailed competitive statistics and historical performance tracking were deferred. |
+| Leaderboard | Public leaderboard restricted to Master players. | The public leaderboard displays up to 100 Omniscient players ordered by RP. Players who have completed their placements can also view their personal global position regardless of their rank. |
+| AI Coaching | Chatbot, three-level live hints and detailed board analysis. | Implemented an AI chatbot, locally calculated final-board statistics and optional feedback on completed Practice games. Live hints, replay analysis and coaching preferences were deferred. Without a complete move history, the AI cannot reliably determine the exact decisions that caused a loss. |
+| Coaching Quota | Ten successful requests per UTC day, excluding failed requests. | Each account receives ten requests per UTC day, shared between the chatbot and completed-game feedback. Requests are reserved before being sent to OpenAI and still count if the provider fails afterwards. Checking the remaining allowance does not consume a request. |
+| Settings | Gameplay controls, colour customization, sound, vibration and notifications. | Persistent flagging and chording preferences are implemented. Colour customization, sound effects, haptic feedback, Ranked notifications and Coaching preferences remain opportunities for future development. |
+| Platform Support | Android and iOS. | The application was developed and tested using an Android emulator. While React Native and Expo support both platforms, iOS functionality has not been independently verified. App store distribution is outside the scope of this course. |
 
-## How I adapted the user flows
+## Changes to User Flows
 
-- Play still leads to Practice or Ranked; the Practice board and result review use the same route. Guests can play Practice without signing in.
-- Statistics uses reusable difficulty buttons instead of a dropdown. History opens a dynamic Game Details route with the saved board and post-game coaching section.
-- Ranked uses one lobby for account requirements, placements, current rank, unfinished matches and errors. Results use the shared board and progression components rather than separate copies of every mockup.
-- Coaching includes guest tips, signed-in chat and an allowance display. Players can request completed-game feedback from Game Details. The server blocks AI requests when it detects an unfinished Ranked match at request reservation time.
-- Profile provides account and settings access. The separate account-management and customization screens from Phase 2 were reduced to the implemented controls.
+The application's overall navigation remains consistent with the original Phase 2 designs, although several individual interactions were adjusted during development.
 
-These changes keep the main Play, Learn and Improve experience usable while reducing the number of partially finished features. The individual implementation notes in [Project Documentation](../../README.md#project-documentation) cover the technical details. [Testing.md](Testing.md) records the checks performed and what remains unverified.
+- **Play:** Players can access Practice or Ranked Mode. Practice gameplay and its results are displayed within the same route, and guests can play without creating an account.
+
+- **Statistics:** Difficulty selection uses reusable buttons rather than the originally planned dropdown. Game History opens a dedicated Game Details screen containing the saved board, game information and optional AI feedback.
+
+- **Ranked:** A single lobby handles account requirements, placement progress, current rank, unfinished matches and error states. Gameplay and results reuse existing board and progression components.
+
+- **Coaching:** Guests can access general Minesweeper tips, while signed-in players with a completed profile can use the AI chatbot and request feedback on completed Practice games. The backend restricts AI requests when an unfinished Ranked match exists at the time of request reservation.
+
+- **Profile:** The Profile tab provides account access, username confirmation and gameplay settings. The additional account management and customization screens proposed during Phase 2 were reduced to reflect the implemented functionality.
+
+## Additional Documentation
+
+Further information about the application's implementation and architectural decisions is available in the [Project Documentation](../../README.md#project-documentation).
+
+Detailed testing results and remaining verification requirements are documented in [Testing.md](Testing.md).

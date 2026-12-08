@@ -1,72 +1,193 @@
 # Ranked Mode
 
-## Batch 3F.1 — Rules and lobby
+## Ranked Rules and Lobby
 
-I'm using the same rank names as the INTP302 project, from Copper to Omniscient. I kept the mobile project's original fixed RP changes and three divisions per rank, with III as the lowest and I as the highest. Omniscient starts at 2,100 RP and has no divisions. The placements still start at 1,000 hidden RP and require 10 completed matches.
+MindSweeper uses the same rank names as my INTP302 project, ranging from Copper to Omniscient. However, the mobile application uses a simpler ranking system based on fixed Ranked Point (RP) changes.
 
-The Ranked lobby uses the existing Screen, Card and PrimaryButton components. It checks the authentication state and loads the player's profile using the existing Supabase database function. Guests can read the rules but need an account and a completed profile to access matches. If the profile request fails, the lobby shows a retry option. Practice is unchanged.
+Each rank contains three divisions, with Division III being the lowest and Division I being the highest. Omniscient begins at 2,100 RP and does not contain divisions.
 
-The rank helper converts an RP value into its natural rank and division. It is only for presentation and reference at this stage; the server will own placements, match settlement, demotion protection and leaderboard eligibility. No match results or sample rankings are created in this batch.
+Players begin with 1,000 hidden RP and must complete ten placement matches before receiving their first visible rank.
 
-I plan to keep the competitive implementation simpler than the web project. The backend will control RP and prevent repeated settlement of a match, but the first mobile version will not validate every move on the server. This means it cannot guarantee fair results from a modified client.
+The Ranked lobby reuses the application's existing `Screen`, `Card` and `PrimaryButton` components to maintain a consistent interface.
 
-### Course references
+Guests can access the lobby and review the competitive rules but must sign in and complete their player profile before starting a match. If the application cannot retrieve the player's profile or ranking information, it provides an option to retry.
 
-- Stack Navigation: registered Ranked screen and navigation from Play.
-- Context API: existing authentication provider and hook.
-- Week 13, slides 13 and 16: loading player data using the separate database function.
-- Reusable Components: existing Screen, Card and button components.
+The rank helper converts RP values into their corresponding ranks and divisions for display purposes. Placement progression, rating adjustments, demotion protection and leaderboard eligibility are managed by the backend.
 
-### Testing
+## Database Structure and Rating Settlement
 
-All six lobby foundation checks passed on Android: guest navigation, account requirement, rank tiers, signed-in username, Omniscient leaderboard naming and Practice regression. The division order was corrected after these checks and the later progression checks passed. At this stage, gameplay, online results and the real leaderboard were not yet implemented; subsequent batches below cover them. The original Phase 2 mockups remain historical design references.
+Ranked Mode uses Supabase PostgreSQL to manage competitive progression. A ranking record is created when a player with a completed profile first accesses Ranked Mode.
 
-## Batch 3F.2 — Database and rating settlement
+Placement RP is stored privately in the database. Until all ten placement matches are completed, the application only receives the player's placement progress rather than their actual RP balance.
 
-I kept the corrected division order (III, II, I). The database creates a ranking when a player with a completed profile first opens Ranked. Placement RP is stored in a private schema and the lobby only receives the completed placement count until all ten matches are finished.
+The Ranked system uses two private database tables:
 
-There are two private tables: rankings and matches. The ranking row holds RP, placements and the protected major-rank floor. The match row holds the outcome and the original result receipt. A unique partial index limits each player to one unfinished match. Settlement locks the ranking row and match row and returns the stored receipt on retries, so a repeated request cannot award RP twice. Forfeits count as losses.
+| Table | Responsibility |
+|---|---|
+| `ranked_private.rankings` | Stores RP, placement progress and demotion protection. |
+| `ranked_private.matches` | Stores match identifiers, completion status, outcomes and result receipts. |
 
-The public RPC functions call private functions that check auth.uid() and profile ownership. Guests cannot execute the public Ranked functions and clients cannot directly read hidden RP or update ranking rows. The app will still submit its own win or loss, so this is not an anti-cheat system; a modified client can report dishonest results.
+A partial unique index ensures that each player can only have one unfinished Ranked match at a time.
 
-The migration is recorded in the mobile Supabase project. Rollback-only SQL checks passed for hidden placement RP, repeated match creation, fixed RP, duplicate settlement, completing placements, demotion protection, forfeits, recovery from protection and Omniscient demotion. No test match or ranking data remained. The permission checks confirmed that guests cannot start matches and authenticated users cannot directly read or update rankings. Full API role testing remains pending; the Android lobby checks passed.
+When a match ends, the backend locks the relevant ranking and match records while processing the result. This prevents overlapping requests from incorrectly modifying a player's RP.
 
-The lobby now reads the actual placement count and displayed rank. At this stage match creation and settlement were not connected to gameplay; they were added in 3F.3 and the leaderboard in 3F.5. Full recovery is deferred. No new packages were needed.
+Each completed match also retains its original result receipt. If the application retries a settlement request because of a connection issue, the backend returns the existing receipt rather than applying the RP adjustment again.
 
-## Batch 3F.3 — Playable matches
+Forfeiting a match is treated as a defeat and applies the corresponding RP deduction.
 
-The lobby now starts a match through the database before showing an Intermediate board. I reused GameBoard, the Minesweeper engine and the existing gameplay settings rather than creating a second game engine. The Ranked component keeps its own board and does not write to Practice history or saved games. Finishing a game submits the outcome to the server and displays its stored receipt; retries use the same match ID. A forfeit requires confirmation and counts as a loss.
+### Database Security
 
-Backgrounding or manually pausing hides the board and stops the local timer. Resuming checks the active match with Supabase. Continuous connection monitoring, durable board recovery and the 24-hour allowance are not implemented. If the application closes, the lobby requires the old match to be forfeited before another can start. If a result cannot be saved, the player can retry while the screen is open. The client still reports its own outcome; this is not server-verified gameplay.
+Ranked operations are accessed through PostgreSQL Remote Procedure Calls (RPCs). These functions use the authenticated player's identity to verify account and profile ownership before accessing private competitive records.
 
-The five Android checks in Batch 3F.2 passed (signed-in lobby, username, placement count, hidden starting RP, guest restriction). All eight playable match checks passed on Android, including the Intermediate board, controls, pause/resume, loss and forfeit settlement, placement progression and unchanged Practice history.
+Guests cannot execute Ranked match functions, and authenticated players cannot directly modify their RP or access hidden placement values.
 
-### Course references
+This approach protects the integrity of the ranking system by keeping rating calculations and database updates under the control of the backend.
 
-- Core Visual Components and Reusable Components: shared board, cards and controls.
-- React state and effects: board state, timer and AppState subscription cleanup.
-- Week 13, slides 13 and 16: database requests in the separate Ranked service.
+However, the mobile application still reports the outcome of each match. Individual gameplay actions are not verified by the server, meaning that a modified client could potentially submit dishonest results. A more comprehensive anti-cheat system would require server-side gameplay validation.
 
-## Batch 3F.4 — Progression and results
+## Ranked Gameplay
 
-The lobby and match results now use the same RankedProgress component. It shows completed placements without exposing RP, then shows the displayed rank, RP balance and progress to the next division. Protected ranks use the server's protected floor for their label but the actual RP balance for progress. Omniscient has no next division. The result screen uses the server's receipt, shows the first rank reveal after placements and displays rank changes and RP gained or lost. It does not calculate or award RP locally.
+Ranked matches use Intermediate difficulty, providing a consistent board size and mine count for competitive gameplay.
 
-This reuses the course's typed component props, conditional rendering and shared styles. No dependencies or database changes were required. All six Android progression checks passed, including the first rank reveal and persistent RP after a regular match. I also tested a win successfully.
+Before displaying the game board, the application creates a Ranked match through Supabase and receives a unique match identifier.
 
-## Batch 3F.5 — Leaderboard
+Rather than developing a separate implementation of Minesweeper, Ranked Mode reuses the existing game engine, `GameBoard` component and gameplay preferences.
 
-The Leaderboard tab now loads a read-only snapshot from Supabase. Guests can view the top 100 Omniscient players. Players who have completed their placements can also see their own global position, even if they have not reached Omniscient. The database ranks completed players by actual RP in descending order, with username as the tie-breaker. A player below 2,100 RP is not eligible for the public list. The personal rank display still uses the protected rank when applicable.
+Ranked maintains its own game state independently of Practice Mode. Competitive matches do not contribute to Practice statistics, game history or saved-game progress.
 
-Only usernames, RP and positions are returned in the public list. The personal result uses the authenticated caller's identity, and the private ranking and match tables are not exposed. The leaderboard refreshes when I revisit its tab or press Refresh Leaderboard. A failed request shows a retry option instead of pretending that the leaderboard is empty. No new packages were needed.
+When a match ends, the application submits the outcome to the backend and displays the returned result receipt. If the request fails, the player can retry using the same match identifier without risking duplicate RP adjustments.
 
-The migration is applied in MindSweeper-Mobile. Rollback checks passed for placement exclusion, personal rank below Omniscient, eligibility at 2,100 RP, demotion removal, public field restrictions and no personal result for guests. Permission checks confirmed that guests can read the leaderboard RPC but cannot start matches or directly read rankings; authenticated players still cannot directly update RP. The rollback tests used one existing player temporarily and did not change their saved results. All six reported Android leaderboard checks passed: personal position, rank and RP, empty state, refresh, guest access and no guest personal ranking. Multi-player sorting with actual accounts remains untested.
+Players can also forfeit a match after confirming their decision.
 
-### Course references
+## Pausing and Match Recovery
 
-- Stack Navigation: existing Leaderboard tab and useFocusEffect.
-- Week 13, slides 13 and 16: database requests and separate service functions.
-- Reusable Components: shared Screen, Card, PrimaryButton and RankedProgress components.
+Ranked games can be paused manually or automatically when the application moves into the background.
 
-## Batch 3F.7 — Integration cleanup
+Unlike Practice Mode, pausing a Ranked match hides the board and stops the timer. When the player attempts to resume, the application communicates with Supabase to verify that the match is still active.
 
-The new migration keeps the existing RPC signature but rejects a second start while a match is unfinished. The ranking row lock and partial unique index protect match creation; the lobby refreshes after a conflict. A paused match that has already been settled elsewhere now offers Return to Ranked Lobby instead of an unusable Resume button or another forfeit. Authenticated rollback checks confirmed the first start succeeds, the second is rejected, the original match stays active, a new match can start after settlement, and saved data is unchanged. Guest execution remains blocked. The normal Android start, pause, resume and forfeit flow passed after this change, including updated RP in the lobby. Simultaneous-device and Android inactive-resume checks still need testing. This does not provide server-verified gameplay or durable recovery.
+Players cannot start another Ranked match while an unfinished match exists. This restriction is enforced through a database row lock and a partial unique index, rather than relying solely on the mobile interface.
+
+If a match has already been completed elsewhere, the application allows the player to return to the Ranked lobby rather than attempting to resume or forfeit an inactive match.
+
+The current implementation supports pausing and resuming within the active application session. If the application is closed entirely, the unfinished match must be forfeited before another can begin.
+
+Persistent Ranked board recovery, continuous connection monitoring and the original 24-hour recovery allowance are outside the current implementation. Further information is available in [ScopeChanges.md](ScopeChanges.md).
+
+## Rank Progression and Match Results
+
+The Ranked lobby and results screen share a reusable `RankedProgress` component to maintain a consistent presentation of competitive progression.
+
+During placements, the component displays the number of completed placement matches without revealing the player's RP.
+
+After placements, it displays the player's current rank, RP balance and progress towards the next division.
+
+Demotion protection is handled using two separate values: the player's actual RP and their protected rank threshold. This allows the interface to display a protected rank while accurately reflecting the player's current RP balance.
+
+Omniscient does not display progress towards another division because it is the highest available rank.
+
+The Ranked results screen displays:
+
+- Match outcome.
+- RP gained or lost.
+- Updated RP balance.
+- Rank changes.
+- Placement progress.
+- Initial rank reveal after completing placements.
+
+All competitive results are based on the information returned by the backend. The results screen does not independently calculate or award RP.
+
+## Leaderboard
+
+The Leaderboard tab retrieves a read-only snapshot of competitive standings from Supabase.
+
+The public leaderboard displays up to 100 Omniscient players and is accessible without an account. Players who have completed their placements can also view their own global position, even if they have not reached Omniscient.
+
+Competitive standings are determined by actual RP in descending order, with usernames used to resolve ties.
+
+Players must maintain at least 2,100 RP to remain eligible for the public leaderboard. Demotion below this threshold removes them from the Omniscient standings.
+
+### Data Access and Privacy
+
+The public leaderboard only returns the information required to display competitive standings:
+
+- Username.
+- Ranked Points.
+- Leaderboard position.
+
+A player's personal ranking is retrieved using their authenticated identity. Private ranking records and match information are not directly exposed through the leaderboard.
+
+The leaderboard refreshes when the screen regains focus or when the player manually selects Refresh Leaderboard. If the request fails, the application provides an option to retry rather than incorrectly displaying an empty leaderboard.
+
+## Course References
+
+The Ranked implementation builds on several concepts covered throughout CPRG303.
+
+| Course Material | Application |
+|---|---|
+| Stack Navigation | Navigation between the Play tab, Ranked lobby, gameplay and results screens. |
+| Context API | Accessing authentication state through the existing provider and custom hook. |
+| Week 13, slides 13 and 16 | Retrieving player information and separating database operations from the interface. |
+| Core Visual Components | Board layout, gameplay controls and screen structure. |
+| Reusable Components | Shared Screen, Card, PrimaryButton, GameBoard and RankedProgress components. |
+| React State and Effects | Managing game state, timers, application lifecycle events and cleanup. |
+| Typed Props and Conditional Rendering | Displaying placement progress, competitive ranks and match results. |
+| Screen Focus and Navigation | Refreshing leaderboard information through `useFocusEffect`. |
+
+## Concepts Beyond the Course Examples
+
+The Ranked implementation extends beyond the concepts covered in CPRG303 by introducing additional database techniques to maintain reliable competitive records, prevent duplicate results and manage simultaneous requests.
+
+| Concept | Purpose | Supporting Documentation |
+|---|---|---|
+| Database transactions | Ensures match results and RP adjustments are processed together, preventing incomplete database updates. | [PostgreSQL — Transactions](https://www.postgresql.org/docs/current/tutorial-transactions.html) |
+| Row-level locking | Prevents simultaneous requests from interfering with the same player's ranking or match records. | [PostgreSQL — Explicit Locking](https://www.postgresql.org/docs/current/explicit-locking.html) |
+| Partial unique indexes | Enforces the restriction of one unfinished Ranked match per player while allowing multiple completed matches. | [PostgreSQL — Partial Indexes](https://www.postgresql.org/docs/current/indexes-partial.html) |
+| Database functions and RPCs | Allows the application to request backend-controlled operations without directly modifying competitive records. | [Supabase — Database Functions](https://supabase.com/docs/guides/database/functions), [Supabase — RPC](https://supabase.com/docs/reference/javascript/rpc) |
+
+These techniques help maintain consistency across competitive records, particularly when handling connection issues, repeated requests and simultaneous database operations.
+
+AI assisted with my teaching/development of these concepts, as documented in [AI-USAGE.md](../../AI-USAGE.md).
+
+## Testing and Validation
+
+Ranked Mode was tested throughout development using an Android emulator, alongside SQL tests and database permission checks.
+
+### Application Testing
+
+| Testing Area | Result |
+|---|---:|
+| Ranked lobby and competitive rules | 6/6 |
+| Authentication and placement information | 5/5 |
+| Ranked gameplay and match settlement | 8/8 |
+| Rank progression and results | 6/6 |
+| Leaderboard functionality | 6/6 |
+| **Total** | **31/31** |
+
+Additional testing confirmed that victories, defeats, forfeits, pausing and resuming worked as expected following the final integration changes.
+
+### Database Testing
+
+SQL tests were performed to verify the following:
+
+- Hidden RP during placements.
+- Placement completion and initial rank assignment.
+- Fixed RP adjustments.
+- Prevention of duplicate match settlement.
+- Restriction of simultaneous unfinished matches.
+- Demotion protection and recovery.
+- Forfeit penalties.
+- Omniscient promotion and demotion.
+- Leaderboard eligibility and personal global positions.
+- Restrictions on public access to private competitive records.
+
+These tests were rolled back afterwards to ensure that no permanent test results or rating changes were retained in the database.
+
+Database permission checks also confirmed that guests cannot start Ranked matches, authenticated players cannot directly modify their RP, and public leaderboard access remains available without exposing private ranking records.
+
+### Remaining Verification
+
+Further testing is required for simultaneous activity across multiple devices, leaderboard sorting with multiple actual player accounts, complete API role coverage and certain Android lifecycle scenarios.
+
+Ranked Mode has not been tested on iOS.
+
+Additional testing information and remaining limitations are documented in [Testing.md](Testing.md).

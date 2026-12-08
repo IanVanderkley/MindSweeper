@@ -1,88 +1,164 @@
-# Batch 3D — Local Persistence
+# Local Persistence
 
-## Unfinished Practice games (3D.1–3D.3)
+## Unfinished Practice Games
 
-I originally planned to use SQLite, but AsyncStorage is enough for the way Practice saves games. A game is already a typed object, so it can be saved as JSON using the storage utility from Week 9.
+I originally planned to use SQLite for storing game data, but after evaluating the application's storage requirements, I decided that AsyncStorage was sufficient. The game state is already represented as a structured TypeScript object, allowing it to be serialized as JSON using the storage approach covered in Week 9.
 
-The app keeps one unfinished game on the device, including the board, game ID, move count, time in whole seconds and Flag Mode. No account or internet is needed. Resume Game opens the saved board in a paused state. Starting over or replacing a game with progress requires confirmation.
+The application stores one unfinished Practice game on the device, including the board state, game ID, move count, elapsed time and Flag Mode state. This functionality is available without an account or internet connection.
 
-The Practice screen manages the active game. The Practice Context loads and shares saved progress with Play and keeps storage writes in order. If a save cannot be read, the app shows an error instead of treating it as empty. When a game ends, its result is saved before the unfinished game is removed.
+When a player resumes a saved game, the board opens in a paused state. Starting over or replacing an unfinished game requires confirmation to prevent players from accidentally losing their progress.
 
-## Completed Practice games (3D.4)
+The Practice screen manages the active game, while the Practice Context manages saved progress and makes it accessible across relevant screens. Storage operations are processed in order to prevent older saves from overwriting more recent progress.
 
-Each game has an ID that stays the same when the game is resumed. Wins and losses save the final board, difficulty, time, moves and completion date. Leaving an unfinished game does not count as a win or loss.
+If saved data cannot be read, the application displays an error rather than assuming that no saved game exists. When a game is completed, its results are saved before the unfinished game is removed.
 
-I wanted to keep lifetime statistics without storing an unlimited number of boards. The app saves the most recent 100 completed boards and keeps lifetime totals for each difficulty. Overall statistics combine those totals. Removing an older board does not remove its contribution to the statistics.
+## Completed Practice Games
 
-Both the history and totals are stored in one JSON value so they stay together. Each cell is saved as four digits (neighbouring mine count, mine, revealed and flagged) and converted back into a cell object when loaded. This keeps the saved data small, especially for Expert boards. I decided to keep the final boards instead of recording every move, as originally planned in Phase 2.
+Each Practice game receives a unique identifier that remains consistent throughout the game's lifecycle, including when it is paused and resumed.
 
-The Practice Context checks game IDs on retries so the same result is not counted twice. On reload it also checks if a saved game already has a completed result. If the app is killed before a write finishes, the latest unsaved action can still be lost. Cloud sync is not part of this batch.
+Completed games retain the following information:
 
-## Practice Statistics (3D.5)
+- Unique game ID.
+- Final board state.
+- Difficulty.
+- Game outcome.
+- Elapsed time.
+- Move count.
+- Completion date.
 
-The Statistics tab shows saved lifetime totals for All, Beginner, Intermediate and Expert. It reloads when the tab gains focus and offers a retry if the data cannot be read. Best and average winning times only include wins. Average times are rounded to whole seconds, and a dash means there are no wins yet.
+Leaving an unfinished Practice game does not contribute to the player's wins or losses.
 
-Instead of the dropdown in my mockup, I reused OptionButton for the difficulty filters. Ranked statistics are not available yet. The Game History button opens the history screen added in 3D.6.
+The application maintains the most recent 100 completed game boards alongside lifetime statistics for each difficulty. Older games continue to contribute to lifetime statistics even after their individual boards are removed from the history.
 
-## Recent Game History (3D.6)
+### Storage Efficiency
 
-Game History opens with the selected difficulty from Statistics. Players can change the filter and view the latest 100 completed games, newest first. I changed the history list to use FlatList because that is what we covered in class for longer lists. It scrolls on its own, rather than inside a ScrollView.
+Game history and lifetime statistics are stored together in a single JSON value to maintain consistency between the two.
 
-Each game opens a details screen using its ID as a route parameter. It shows the saved board, time, moves, flags and the shared board legend. Players can zoom and scroll, but cannot change the board. Reviewing a game does not change statistics or unfinished progress. Both screens have loading, error and missing-data states. This is a review of the final board, not a move-by-move replay.
+To reduce storage requirements, each board cell is represented by four digits containing its adjacent mine count, whether it contains a mine, whether it has been revealed and whether it has been flagged. These values are converted back into cell objects when the board is loaded.
 
-## Gameplay settings (3D.7)
+This approach is particularly useful for Expert games, where storing every cell as a complete object would significantly increase the amount of data retained on the device.
 
-Settings opens from Profile and works for guests. Players can choose long-press flagging (Flag Mode still works) or Flag Mode only. They can also choose tap-number chording or select a number and press the Chord button.
+The current implementation stores completed boards rather than recording every individual move, as originally proposed in Phase 2.
 
-Preferences save automatically using AsyncStorage. Controls are disabled while saving and show saving feedback. Practice loads the preferences when it opens, including when resuming a game. Selecting a number does not count as a move. The engine checks whether chording is allowed, and the selected number is not saved.
+### Data Consistency and Recovery
 
-I decided to leave sound, haptics, colour customization, Ranked notifications and Coaching preferences for later. I would rather finish the main features than have settings that don't work.
+Completed game IDs are checked when retrying a save to prevent the same result from being recorded more than once.
 
-## Course references
+When loading an unfinished game, the Practice Context also checks whether its result has already been recorded. This prevents an already completed game from being offered for recovery if the application closes before its unfinished save is removed.
 
-- Local Storage (Week 9), slides 7–11, 13–15, 17, 22 and 24: AsyncStorage, JSON, generic utility functions, asynchronous loading, loading state, preferences, storage errors and useFocusEffect.
-- Context API (Week 7), slides 6–11 and 13–14: context, provider, guarded custom hook, root layout and choosing state scope.
-- Reusable Components, slides 5–7 and 11–13: typed props, Pressable, stable keys, reusable UI, derived state and FlatList for longer lists.
-- Core Visual Components, slides 4–10 and 13: safe areas, View, Text, scrolling, StyleSheet and Flexbox.
-- Stack Navigation (Week 6 Day 2), slides 6–7 and 9–11: root stack, router navigation, headers, parameters and dynamic routes.
-- Mobile Architecture, slides 10–11, 25–26 and 28–32: separation of responsibilities and storage trade-offs.
-- Week 13 Presentation v2, slides 22–23 and 25: refs and stale closures.
+Although these measures improve data consistency, the most recent action may still be lost if the application is terminated before a storage operation finishes.
 
-I also used the following examples from the course repo:
+Practice data currently remains local to the device and does not synchronize between accounts or devices.
 
-- [Week 9 demo repo](https://github.com/ashx3s/cprg-303-rn-demos/tree/1f3cb77f9001aa20d0d218c6e62ab4d76307b1b5): Uses AsyncStorage 2.2.0, the same version as MindSweeper.
-- [ThemeContext](https://github.com/ashx3s/cprg-303-rn-demos/blob/1f3cb77f9001aa20d0d218c6e62ab4d76307b1b5/context/ThemeContext.tsx): Context provider and custom hook.
-- [TodoList](https://github.com/ashx3s/cprg-303-rn-demos/blob/1f3cb77f9001aa20d0d218c6e62ab4d76307b1b5/components/TodoList.tsx): FlatList and typed props.
-- [PressableDemo](https://github.com/ashx3s/cprg-303-rn-demos/blob/1f3cb77f9001aa20d0d218c6e62ab4d76307b1b5/components/PressableDemo.tsx): Confirmation dialogs.
-- [dynamic document route](https://github.com/ashx3s/cprg-303-rn-demos/blob/1f3cb77f9001aa20d0d218c6e62ab4d76307b1b5/app/docs/%5Bid%5D.tsx): Finding a record using a route ID.
+## Practice Statistics
 
-The storage utility follows the Local Storage slides rather than a repo example.
+The Statistics tab displays lifetime Practice results across all difficulties, with individual filters for Beginner, Intermediate and Expert.
 
-### Concepts beyond the lecture examples
+Players can view their total games, wins, losses, win rate, best winning time and average winning time.
 
-Some of the storage and game logic is specific to Minesweeper rather than taken directly from the class examples:
+Best and average completion times are calculated using victories only. Average times are rounded to whole seconds, and a dash is displayed when no winning times are available.
 
-- Promise write queue: keeps saves in order so an older board cannot overwrite a newer one.
-- Runtime validation and TypeScript type predicates: check that saved data has the expected structure before using it.
-- Compact cell storage, game IDs and lifetime totals: keep the history small and prevent duplicate results without another database dependency.
-- AppState, BackHandler and timer cleanup: handle pausing and Android navigation.
-- TypeScript utility types: describe related data without repeating entire interfaces.
+Statistics are refreshed when the screen regains focus, ensuring that recently completed games are reflected in the displayed results. If the data cannot be loaded, the application provides an option to retry.
 
-If the history cannot be read, recovery stops because the app cannot tell whether the saved game has already been counted. It does not silently delete or reset the data.
+Instead of the dropdown originally included in my mockups, I reused the `OptionButton` component for difficulty selection. This maintains consistency with the application's existing controls.
+
+The Statistics tab also provides access to the player's completed game history. Detailed Ranked statistics are not included in the current implementation.
+
+## Recent Game History
+
+Game History displays the most recent 100 completed Practice games, ordered from newest to oldest. The selected difficulty filter carries over from the Statistics screen and can be changed while viewing the history.
+
+I used React Native's `FlatList` component because it is designed for displaying longer collections of data and follows the list-rendering concepts covered in class. The list manages its own scrolling rather than being nested inside a `ScrollView`.
+
+Each completed game opens a Game Details screen using its unique identifier as a route parameter.
+
+The Game Details screen displays the final board, elapsed time, move count, flag information and board legend. Players can zoom and scroll around the board, but cannot interact with individual squares or modify the completed game.
+
+Reviewing a completed game does not affect existing statistics or unfinished game progress.
+
+Both the history and details screens handle loading states, storage errors and missing records. The current implementation provides a review of the final board rather than a complete move-by-move replay.
+
+## Gameplay Settings
+
+Gameplay settings are accessible through the Profile tab and do not require an account.
+
+Players can customize the following controls:
+
+| Setting | Available Options |
+|---|---|
+| Flagging | Long Press or Flag Mode |
+| Chording | Tap Number or Chord Button |
+
+When Long Press is selected, players can still use the Flag Mode toggle during gameplay. Selecting Flag Mode as the preferred control disables long-press flagging.
+
+Gameplay preferences are saved automatically using AsyncStorage. While a preference is being saved, the settings controls are temporarily disabled to prevent overlapping changes, and the application displays saving feedback.
+
+Practice loads the saved preferences when a game is opened or resumed.
+
+When using the Chord Button, selecting a revealed number does not count as a gameplay move. The game engine determines whether chording is permitted, and the temporary selection is not included in the saved game state.
+
+Additional customization options, including sound effects, haptic feedback, colour customization, Ranked notifications and Coaching preferences, were deferred. Further information is available in [ScopeChanges.md](ScopeChanges.md).
+
+## Course References
+
+The persistence implementation builds on several concepts covered throughout CPRG303.
+
+| Course Material | Application |
+|---|---|
+| Local Storage (Week 9), slides 7–11, 13–15, 17, 22 and 24 | AsyncStorage, JSON serialization, reusable storage utilities, asynchronous loading, preferences, error handling and `useFocusEffect` |
+| Context API (Week 7), slides 6–11 and 13–14 | Context providers, custom hooks, root layout and shared application state |
+| Reusable Components, slides 5–7 and 11–13 | Typed props, Pressable, stable keys, reusable components, derived state and FlatList |
+| Core Visual Components, slides 4–10 and 13 | Safe areas, View, Text, scrolling, StyleSheet and Flexbox |
+| Stack Navigation (Week 6 Day 2), slides 6–7 and 9–11 | Stack navigation, headers, route parameters and dynamic routes |
+| Mobile Architecture, slides 10–11, 25–26 and 28–32 | Separation of responsibilities and storage considerations |
+| Week 13 Presentation v2, slides 22–23 and 25 | React refs and stale closures |
+
+I also referenced the following examples from the course repository:
+
+- [Week 9 Demo](https://github.com/ashx3s/cprg-303-rn-demos/tree/1f3cb77f9001aa20d0d218c6e62ab4d76307b1b5) — Uses AsyncStorage 2.2.0, the same version used in MindSweeper.
+- [ThemeContext](https://github.com/ashx3s/cprg-303-rn-demos/blob/1f3cb77f9001aa20d0d218c6e62ab4d76307b1b5/context/ThemeContext.tsx) — Context providers and custom hooks.
+- [TodoList](https://github.com/ashx3s/cprg-303-rn-demos/blob/1f3cb77f9001aa20d0d218c6e62ab4d76307b1b5/components/TodoList.tsx) — FlatList and typed component props.
+- [PressableDemo](https://github.com/ashx3s/cprg-303-rn-demos/blob/1f3cb77f9001aa20d0d218c6e62ab4d76307b1b5/components/PressableDemo.tsx) — Confirmation dialogs.
+- [Dynamic Document Route](https://github.com/ashx3s/cprg-303-rn-demos/blob/1f3cb77f9001aa20d0d218c6e62ab4d76307b1b5/app/docs/%5Bid%5D.tsx) — Retrieving individual records using route identifiers.
+
+The application's storage utility follows the approach covered in the Local Storage lecture slides rather than a specific repository example.
+
+## Concepts Beyond the Course Examples
+
+Some aspects of the persistence implementation extend beyond the examples covered in class to address requirements specific to MindSweeper. The following resources provide additional technical context for these concepts.
+
+| Concept | Purpose | Supporting Documentation |
+|---|---|---|
+| Promise-based write queue | Processes storage operations sequentially, preventing older saves from overwriting newer game states. | [MDN — Using Promises](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Using_promises) |
+| Runtime validation and TypeScript type predicates | Verifies the structure of stored data before it is used by the application. | [TypeScript — Narrowing](https://www.typescriptlang.org/docs/handbook/2/narrowing.html) |
+| Compact board serialization | Reduces the storage required for completed game boards while preserving their original information. | [AsyncStorage — Storage Limits](https://react-native-async-storage.github.io/2.0/advanced/Limits/), [MDN — JSON](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON) |
+| Unique game identifiers | Identifies individual games and prevents duplicate results during save retries and recovery. | [MDN — Date](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date), [Math.random()](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/random), [Array.some()](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/some) |
+| Lifetime statistics | Preserves overall player progress independently of the limited game history. | MindSweeper-specific implementation |
+| AppState and BackHandler | Handles application backgrounding, automatic pausing and Android navigation. | [React Native — AppState](https://reactnative.dev/docs/appstate), [BackHandler](https://reactnative.dev/docs/backhandler) |
+| Timer and event listener cleanup | Prevents unnecessary timers and event listeners from remaining active. | [React — useEffect](https://react.dev/reference/react/useEffect) |
+| TypeScript utility types | Reuses existing type definitions through utility types such as `Omit` and `Record`. | [TypeScript — Utility Types](https://www.typescriptlang.org/docs/handbook/utility-types.html) |
+
+Data integrity was an important consideration when implementing local persistence. If game history cannot be loaded successfully, recovery is stopped to avoid recording duplicate results or overwriting existing player data.
+
+AI also assisted with refining and teaching me some of these implementation techniques. Further information about its involvement is documented in [AI-USAGE.md](../../AI-USAGE.md).
 
 ## Testing
 
-These are the manual checks I completed on the Android emulator during Batch 3D:
+Local persistence was tested manually throughout development using an Android emulator.
 
-| Batch | Result |
+| Testing Area | Result |
 |---|---:|
-| 3D.2–3D.3 — Recovery and replacement | 28/28 |
-| 3D.4 — Completed-game storage | 12/12 |
-| 3D.5 — Statistics | 19/19 |
-| 3D.6 — History and board review | 24/24 |
-| 3D.7 — Gameplay settings | 23/23 |
-| 3D.8 — Offline gameplay, recovery, history and settings | 24/24 |
-| 3D.9 — History list, board legend and settings regression | 17/17 |
+| Saved-game recovery and replacement | 28/28 |
+| Completed-game storage | 12/12 |
+| Practice statistics | 19/19 |
+| Game history and board review | 24/24 |
+| Gameplay settings | 23/23 |
+| Offline gameplay, recovery, history and settings | 24/24 |
+| History, board legend and settings regression testing | 17/17 |
 | **Total** | **147/147** |
 
-The TypeScript and Expo dependency checks also passed during development. The offline tests were done with the running app in airplane mode. I still need to check a packaged app starting offline and test on iOS. More in-depth testing can be done once the rest of the app is finished.
+TypeScript validation and Expo dependency compatibility checks were also completed successfully.
+
+Offline functionality was verified by enabling airplane mode while the application was running. Starting a packaged application without an internet connection and testing on iOS remain unverified.
+
+Further information regarding application testing and remaining limitations is available in [Testing.md](Testing.md).

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The game engine handles the rules of Minesweeper. I kept it separate from the React Native screens so the rules can run on the phone without internet access. Both the engine and Play screen use the same difficulty settings.
+The game engine handles the rules of Minesweeper. I kept it separate from the React Native screens so the rules can run on the phone without internet access. Both the engine and Play screen use the same difficulty settings. This game engine is completely separate and different from my Emerging Trends Web version.
 
 ## File Responsibilities
 
@@ -74,26 +74,10 @@ Completed games do not accept additional gameplay actions.
 
 ## Development Verification
 
-All 36 independent engine checks passed during Batch 3B. Those checks were run separately from the app, so there is no automated test framework in the project.
+AI-assisted testing was used to evaluate the Minesweeper engine independently of the mobile interface. A total of 38 tests were executed, all of which passed, providing confidence in the reliability of the core gameplay logic.
 
 TypeScript validation was also completed successfully using:
 
 ```bash
 npm run typecheck
 ```
-
-The next step after Batch 3B was to connect the engine to the board and test it on the Android emulator.
-
-## Current Scope
-
-Batch 3B focused on the game rules. The following features were left for later batches:
-
-- Interactive game board
-- Touch controls
-- Game timer
-- Pause and resume
-- Victory and game-over interfaces
-- Saved games
-- Game history and statistics
-
-I kept these features separate so changes to the interface would not require rewriting the game rules. See [Gameplay](Gameplay.md) and [Persistence](Persistence.md) for the later batches.

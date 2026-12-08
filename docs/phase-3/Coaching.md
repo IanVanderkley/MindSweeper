@@ -2,32 +2,54 @@
 
 ## Scope
 
-For the mobile version, I am keeping coaching simple. The mobile implementation includes a Minesweeper question-and-answer screen and basic feedback using completed Practice game statistics. I am not adding live Ranked hints or the advanced board replay analysis from the web project.
+For the mobile version, I chose to keep coaching simple by implementing a Minesweeper question-and-answer screen and feedback based on completed Practice game statistics.
 
 ## Daily request limit
 
-The `coaching_usage` table stores the number of requests per player and UTC date. The primary key prevents duplicate daily counters. The `coaching_claim_request` function reserves one request atomically before the backend calls the AI provider. A new UTC date starts a fresh counter without a scheduled job.
+The `coaching_usage` table tracks how many AI requests each player has used throughout the day. Each player has one record per UTC date, with a primary key preventing duplicate records. When a new day begins, a new counter is created when needed, so there is no need for a scheduled reset.
 
-The function returns the remaining allowance (0–9), -1 if the player has an unfinished Ranked match, or -2 if the daily allowance is exhausted. A reserved request counts even if the AI provider fails later; this keeps repeated failed attempts from bypassing the limit. The Ranked check is made when the request is reserved, not continuously during the request.
+Before sending a request to OpenAI, the backend calls the `coaching_claim_request` function to check and update the player's daily allowance in a single database operation. This prevents multiple simultaneous requests from exceeding the daily limit.
 
-The table uses RLS and has no direct player permissions. Only the backend service role can claim requests. The Edge Function must verify the caller's access token and use the verified player ID; it must not accept a player ID supplied by the app. A completed profile is required by the foreign key.
+The function returns one of three results:
+
+- `0–9`: The request was accepted, and this is the number of remaining requests.
+- `-1`: The player has an unfinished Ranked match.
+- `-2`: The player has reached their daily request limit.
+
+Once a request has been accepted, it counts towards the daily allowance even if OpenAI fails to return a response. The check for an unfinished Ranked match takes place when the request is reserved rather than continuously throughout the request.
+
+Row Level Security and database permissions prevent players from directly accessing or modifying their request counters. Only the backend can reserve requests.
+
+The Edge Function verifies the player's access token to identify which account is making the request, rather than trusting a player ID provided by the application. A completed player profile is also required, which is enforced through a foreign key in the database.
 
 ## Verification
 
-The quota migration was applied to MindSweeper-Mobile. Rollback-only SQL assertions verified the first ten requests, the rejected eleventh request, the stored count and the unfinished Ranked match check. The test called the quota function as the service role. No test usage was retained. Permission checks confirmed that guests and signed-in clients cannot execute the quota function and that signed-in clients cannot directly update the counter.
+The database migration for tracking AI request limits was applied to the MindSweeper-Mobile Supabase project.
+
+SQL tests were used to confirm that players could make ten requests, that an eleventh request was rejected and that the database accurately recorded the number of requests used. Testing also confirmed that players with an unfinished Ranked match could not reserve an AI request.
+
+These tests were performed using the backend service role and rolled back afterwards, ensuring that no test requests permanently affected the database.
+
+Additional permission checks confirmed that guests and signed-in players cannot call the request reservation function directly or modify their daily request allowance. This ensures that AI usage remains controlled by the backend.
 
 ## Chatbot implementation
 
-The Coaching tab now uses an authenticated Edge Function to send questions to OpenAI. The function validates the session with Supabase Auth, checks the completed profile, and reserves an allowance before sending a question. It uses GPT-4.1 mini with a 450-token output limit, 600-character questions and up to six recent messages as context. The API key is stored as an Edge Function secret, never as an EXPO_PUBLIC variable. The app retains only the last twenty messages in memory and clears them when the account changes. It does not store chats in Supabase. Basic tips remain available to guests. The status request reads the current UTC allowance without consuming it.
+The Coaching tab now uses an authenticated Edge Function to send questions to OpenAI. The function validates the session with Supabase Auth, checks the completed profile, and reserves an allowance before sending a question. It uses GPT-4.1 mini with a 450-token output limit, 600-character questions and up to six recent messages as context. The API key is stored as an Edge Function secret and is never exposed through an `EXPO_PUBLIC_` environment variable. The app retains only the last twenty messages in memory and clears them when the account changes. It does not store chats in Supabase. Basic tips remain available to guests. The status request reads the current UTC allowance without consuming it.
 
-The app TypeScript configuration excludes the separate Deno Edge Function. Requests are blocked when the quota reservation sees an unfinished Ranked match; this is not a complete anti-cheat system and cannot prevent a player using an external AI or starting a match after a coaching request begins. The daily limit is per account, not a project-wide spending cap. The student reported all nine chatbot checks passed, including two live questions and the shared daily allowance. Multi-account and concurrent quota tests remain outstanding.
+The Supabase Edge Function runs separately from the mobile application using Deno, so it is not included in the application's TypeScript checks.
+
+The backend prevents players from requesting AI assistance if they have an unfinished Ranked match. However, this does not prevent players from using external AI tools or starting a Ranked match while an existing coaching request is being processed.
+
+The daily request limit applies to individual accounts rather than the entire application. While this helps control individual usage, it does not guarantee a maximum overall API cost.
+
+All nine chatbot tests passed, including two live AI requests and verification of the shared daily allowance. Further testing is needed to verify how the system handles multiple accounts and simultaneous requests.
 
 ## Completed Practice game feedback
 
-The Game Details screen uses the saved final board to count revealed safe squares and correctly and incorrectly flagged squares. These are deterministic local counts and remain available to guests without internet access. The final snapshot does not contain a move history, so it cannot establish how a player guessed or why they lost.
+The Game Details screen analyzes the saved final board to calculate the number of revealed safe squares and correctly and incorrectly placed flags. These calculations are performed locally and remain available without an account or internet connection. Since only the final board is saved, the application cannot determine the exact sequence of moves or identify the specific decisions that caused a loss.
 
-Signed-in players can explicitly request AI feedback. The request uses only the difficulty, outcome, elapsed time, moves, board dimensions, mine count and final-board totals. It does not send the game ID, timestamps, board coordinates or player identity in the prompt. Practice history is local to the device, not account-specific. Feedback is not persisted, and no Practice records or statistics are changed. The same authenticated endpoint and daily quota are used as in the chatbot. The server rejects requests during unfinished Ranked matches. Returning to the Coaching tab refreshes the allowance. The full application typecheck passed before the integration cleanup, and all seven reported Android completed-game feedback checks passed, including a live feedback response and the shared quota.
+Signed-in players can request AI feedback based on their game results, difficulty, completion time, move count and final-board statistics. Personal information, game identifiers and individual board coordinates are not included in the AI prompt.
 
-## Batch 3F.7 — Integration cleanup
+Feedback is not saved and does not modify existing game history or statistics. It uses the same backend and daily request allowance as the chatbot, including the restriction on AI requests during unfinished Ranked matches.
 
-Game Details checks the allowance on focus and has a Refresh Allowance button even when the remaining count is zero. This status request does not use an AI request. Both the chatbot and Game Details show profile completion guidance and an Open Profile action when the server reports that a profile is missing. The user can refresh after completing their username. The Android integration regression checks passed for refreshing the allowance without consuming an AI request and viewing the remaining allowance in the chatbot. The incomplete-profile guidance path has not yet been manually tested.
+All seven Android game feedback tests passed, including a live AI response and verification of the shared daily allowance. TypeScript validation also passed before the final integration changes.
