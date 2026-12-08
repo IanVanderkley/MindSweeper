@@ -10,7 +10,7 @@ interface DifficultySettings {
   mines: number;
 }
 
-// The Play screen and the future game engine will use the same dimensions.
+// The Play screen and game engine share the same difficulty settings.
 // Each difficulty is defined once instead of hard coding sizes in each screen.
 export const difficulties: DifficultySettings[] = [
   { id: "beginner", label: "Beginner", rows: 9, columns: 9, mines: 10 },

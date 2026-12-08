@@ -1,4 +1,5 @@
-// Shared presentation rules. The backend will own the actual rating and results.
+// Shared presentation rules for the Ranked interface.
+// The backend is responsible for rating calculations and match settlement.
 export const rankedRules = {
   difficulty: "intermediate",
   placementMatches: 10,
@@ -19,6 +20,8 @@ export const rankTiers = [
   { name: "Omniscient", minimumRP: 2100, colour: "#B58AF5" },
 ] as const;
 
+// Convert an RP value into its natural rank and division.
+// Placement results and demotion protection are determined by the backend.
 export function getRank(rp: number) {
   if (!Number.isSafeInteger(rp)) throw new RangeError("RP must be a whole number.");
   const tier = [...rankTiers].reverse().find((item) => rp >= item.minimumRP) ?? rankTiers[0];
@@ -36,8 +39,7 @@ export function getRank(rp: number) {
   };
 }
 
-// Placements and protected ranks need authoritative backend state. This helper
-// only converts an RP value into its natural rank; it does not settle matches.
+// Generate the RP range displayed beside each tier in the Ranked lobby.
 export function getRankRange(index: number): string {
   const tier = rankTiers[index];
   const next = rankTiers[index + 1];
@@ -47,7 +49,8 @@ export function getRankRange(index: number): string {
   return `${tier.minimumRP.toLocaleString()}–${(next.minimumRP - 1).toLocaleString()} RP`;
 }
 
-// Progress uses the displayed tier during protection but the actual RP balance.
+// Use the protected floor to determine the displayed rank, but calculate
+// progress toward the next division using the player's actual RP balance.
 export function getRankProgress(rp: number, protectedFloor: number | null = null) {
   const displayedRP = Math.max(rp, protectedFloor ?? rp);
   const rank = getRank(displayedRP);

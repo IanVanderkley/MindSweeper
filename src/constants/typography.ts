@@ -1,8 +1,8 @@
 import { Platform, StyleSheet } from "react-native";
 import { colours } from "./colours";
 
-// Android's built-in condensed font approximates the planned Roboto Condensed
-// heading style. Other platforms use their default font for this first batch.
+// Android's built-in condensed font approximates the Roboto Condensed
+// heading style from the design standards. Other platforms use their default font.
 const headingFont = Platform.OS === "android" ? "sans-serif-condensed" : undefined;
 
 export const typography = StyleSheet.create({
