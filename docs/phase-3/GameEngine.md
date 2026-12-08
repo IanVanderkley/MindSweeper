@@ -1,4 +1,4 @@
-# Batch 3B — Minesweeper Game Engine
+# Minesweeper Game Engine
 
 ## Overview
 

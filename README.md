@@ -64,7 +64,7 @@ Ranked Mode and AI Coaching require an account, a completed player profile and a
 
 ### Prerequisites
 
-- Node.js and npm compatible with the project's Expo SDK
+- Node.js and npm compatible with the project's Expo SDK (developed and tested using Node.js v24.20.0 and npm v12.2.0)
 - Git
 - Android Studio with an Android emulator, or an Android device with a compatible version of Expo Go
 
@@ -136,6 +136,8 @@ The project currently uses Supabase's default email service, which has limitatio
 
 MindSweeper was developed and tested using an Android emulator. Testing covered gameplay, saved games, statistics, authentication, Ranked Mode, the leaderboard, AI Coaching and gameplay settings.
 
+Following the final code review, I completed 73 additional manual regression checks, all of which passed. TypeScript validation, Expo dependency compatibility and Deno validation of the Coaching Edge Function also passed.
+
 Some features from my original Phase 2 plans were changed or removed during development. I decided to focus on completing the core features rather than having a larger application with unfinished functionality.
 
 Practice history and statistics are stored locally on the device. Ranked rating changes are handled by the backend, but match outcomes are reported by the application.
@@ -186,4 +188,4 @@ More information about these decisions and the testing process can be found in:
 
 MindSweeper shares its concept, design inspiration and rank names with my related [INTP302 AI-Coach project](https://github.com/IanVanderkley/AI-Coach). The mobile application uses React Native with navigation, gameplay controls and local storage adapted for mobile devices.
 
-AI was used check  [AI-USAGE.md](AI-USAGE.md). for more details.
+See [AI-USAGE.md](AI-USAGE.md) for more information.

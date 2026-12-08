@@ -68,6 +68,28 @@ Testing covered placement matches, RP adjustments, forfeits, demotion protection
 
 Live OpenAI requests were also tested directly through the Android application. Testing confirmed that the chatbot and completed-game feedback share the same daily request allowance and that AI feedback does not modify existing Practice records.
 
+## Final Regression Testing
+
+Following the final code review, formatting improvements and documentation updates, I completed another round of regression testing on the Android emulator to confirm that the application's existing functionality remained intact.
+
+| Testing Area | Passed | Total |
+|---|---:|---:|
+| Navigation and general functionality | 10 | 10 |
+| Practice gameplay | 12 | 12 |
+| Statistics, history and settings | 11 | 11 |
+| Authentication and profiles | 13 | 13 |
+| Ranked gameplay and leaderboard | 14 | 14 |
+| AI Coaching and integration | 13 | 13 |
+| **Total** | **73** | **73** |
+
+All 73 manual regression checks passed without any reported failures.
+
+Additional attention was given to areas identified during the final code review, including rapid board interactions, duplicate Ranked match creation, application backgrounding during Ranked resume requests, keyboard accessibility and case-insensitive username uniqueness.
+
+Testing also confirmed that Practice statistics and settings remain available when switching accounts, while Ranked progression and AI request allowances are associated with individual accounts.
+
+During testing, I identified a usability limitation with completed-game AI feedback. Generated feedback is not retained when leaving Game Details, meaning another request is required to generate feedback again. Persisting these reports is an improvement I would like to make in a future version.
+
 ## Game Engine Validation
 
 AI-assisted testing was used to evaluate the Minesweeper engine independently of the React Native interface. A total of 38 tests were executed, all of which passed.
@@ -105,6 +127,14 @@ npx expo install --check
 git diff --check
 ```
 
+### Deno Edge Function Validation
+
+```bash
+deno check supabase/functions/coaching/index.ts
+```
+
+The Coaching Edge Function passed Deno's type checking following the final formatting and commenting improvements. This check is performed separately because the Edge Function is excluded from the mobile application's TypeScript configuration.
+
 ## Database and Backend Testing
 
 SQL tests and database permission checks were used to validate the functionality and security of the Supabase backend.
@@ -136,6 +166,47 @@ During this review, an issue was identified where the Android keyboard made it d
 
 All eight subsequent validation checks passed, including keyboard accessibility, layout restoration, text preservation, navigation and authentication screen regression, as well as TypeScript and Expo dependency checks.
 
+## Clean Installation Testing
+
+To verify that MindSweeper could be installed and evaluated independently of my development environment, I cloned the repository into a separate directory and tested commit `8b443b8` from the final polish branch.
+
+The following environment was used:
+
+- Node.js v24.20.0
+- npm v12.2.0
+- Android Studio Pixel 9 emulator
+- Expo Go
+
+### Installation and Development Checks
+
+| Verification | Result |
+|---|---|
+| Fresh repository clone | Passed |
+| Dependency installation using npm ci | Passed |
+| TypeScript validation | Passed |
+| Expo dependency compatibility | Passed |
+| Clean Git working tree following installation | Passed |
+
+The dependency audit reported six vulnerabilities, including three moderate and three high severity findings. Forced dependency upgrades were avoided to prevent introducing compatibility issues immediately before submission.
+
+### Application Verification
+
+| Testing Area | Passed | Total |
+|---|---:|---:|
+| Guest functionality without backend configuration | 12 | 12 |
+| Online functionality using the grading account | 12 | 12 |
+| **Total** | **24** | **24** |
+
+Testing without backend configuration confirmed that Practice gameplay, statistics, game history, saved-game recovery, settings and basic coaching information remained available.
+
+After configuring the existing Supabase backend, I verified grading account authentication, profile information, Ranked match availability, leaderboard access and live AI Coaching responses.
+
+The grading account was also tested for successful sign-out and continued access to guest Practice functionality.
+
+Although the repository and dependencies were installed from scratch, testing used the existing Android emulator and Expo Go installation. This does not represent a completely fresh application data test.
+
+Combined with the 73 final regression checks, all 97 manual checks completed during final verification passed.
+
 ## Testing Limitations
 
 Although the application's primary features have undergone extensive testing, some areas remain unverified or have limitations within the current implementation.
@@ -144,8 +215,8 @@ Although the application's primary features have undergone extensive testing, so
 |---|---|
 | Platform support | Testing was performed using an Android emulator. |
 | Offline startup | Offline functionality was tested while the application was running rather than through a packaged application starting without internet access. |
-| Authentication | Duplicate username handling across multiple accounts and incomplete-profile guidance require further manual testing. |
-| Ranked Mode | Simultaneous match creation across multiple devices and certain interrupted-match scenarios require further testing. |
+| Authentication | Case-insensitive username uniqueness and incomplete-profile guidance were verified during final regression testing. Email delivery remains limited by Supabase's default email service. |
+| Ranked Mode | Interrupted-match recovery, automatic pausing and duplicate match prevention were verified during final regression testing. Simultaneous match creation across multiple devices remains unverified. |
 | Competitive security | Match outcomes are reported by the mobile application rather than independently verified through server-side gameplay validation. |
 | Leaderboard | Sorting across multiple actual player accounts has not been fully tested. |
 | AI Coaching | Concurrent request reservations require additional testing. Coaching restrictions are checked when a request is reserved, and request limits apply per account rather than across the entire application. |
