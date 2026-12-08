@@ -1,290 +1,538 @@
 # MindSweeper Architecture
 
-- **Course:** CPRG303, Mobile Application Development
+- **Course:** CPRG303 — Mobile Application Development
 - **Developer:** Ian Vanderkley
 - **Project:** MindSweeper
-- **Platforms:** Android and iOS (Android tested; iOS untested)
-- **Stage:** Phase 3 MVP, updated from the original Phase 1/2 plan
-
-For the consolidated changes from the original Phase 2 plan, see [ScopeChanges.md](docs/phase-3/ScopeChanges.md). For the current verification record, see [Testing.md](docs/phase-3/Testing.md).
+- **Platforms:** Android and iOS (tested on Android)
 
 ## 1. Project Overview
 
-MindSweeper is a Minesweeper app I'm building for Android and iOS. I want the game itself to be the main focus, with a few extra features that help players practice and see how they're improving. It will have two modes. Practice Mode will work offline without an account, while Ranked Mode will require an account and an internet connection.
+MindSweeper is a mobile Minesweeper game designed around three main ideas: playing, learning and improving. The application combines traditional Minesweeper gameplay with personal statistics, competitive rankings and AI Coaching.
 
-AI Coaching includes a Minesweeper chatbot and feedback on completed Practice games. Live Practice hints are deferred, and the server blocks AI requests when an unfinished Ranked match exists at reservation time.
+Practice Mode is available offline without an account, while Ranked Mode and AI Coaching require an account, a completed player profile and an internet connection.
 
-The app will be free, with no ads or purchases, and won't be published to an app store for this course.
+My main priority throughout development was to make the game itself enjoyable and reliable before expanding into more advanced features.
 
-**Main user story:** As a player, I want to play Minesweeper on my phone without needing internet access, so I can practice whenever I want.
+**Main User Story:** As a player, I want to play Minesweeper on my phone without needing internet access, so I can practice whenever I want.
 
-## 2. How the App Will Work
+## 2. Application Architecture
 
-I'm using React Native, Expo, and TypeScript so I can work from one codebase for Android and iOS. The game rules will run directly on the phone, separate from the screens. That way, Practice Mode won't depend on a database or API responding every time someone makes a move.
+MindSweeper uses React Native, Expo and TypeScript. This allows the application to share a single codebase between Android and iOS rather than requiring separate implementations for each platform.
 
-The app will have three main parts:
+The application is divided into three main areas:
 
-1. **The mobile app:** Screens, navigation, game controls, settings, and the Minesweeper engine.
-2. **Local storage:** Saved games, game history, and player settings that work without internet.
-3. **Online services:** Supabase for accounts, profiles, Ranked Mode, the leaderboard and coaching quotas, with an Edge Function to handle requests to the OpenAI API.
-
-The phone will handle normal gameplay. Online services will only be needed for features such as signing in, playing Ranked, viewing the online leaderboard, or using AI coaching.
-
-## 3. Tools and Dependencies
-
-| Technology | What I'll use it for |
+| Area | Responsibility |
 |---|---|
-| React Native and Expo | Building the Android and iOS app |
-| TypeScript | Game rules and app logic |
-| Expo Router | Tabs and navigation between screens |
-| React Native StyleSheet | Styling the screens |
-| `@expo/vector-icons` | Icons throughout the app |
-| React Native Pressable and ScrollView | Tap, hold, button-based zoom, and board scrolling |
-| AsyncStorage | Implemented: unfinished Practice games, recent final boards, lifetime totals and gameplay settings |
-| React Native FlatList | Implemented: recent game history list |
-| Supabase Auth | Implemented: email accounts, confirmation, sign-in and sign-out |
-| Supabase PostgreSQL | Implemented: player profiles, private Ranked records, leaderboard RPC and coaching quotas; Practice cloud sync deferred |
-| React Hook Form and Zod | Implemented: account form validation |
-| Supabase Edge Functions | Implemented: authenticated AI requests (Ranked uses PostgreSQL RPCs) |
-| OpenAI API | Implemented: chatbot and completed Practice feedback |
-| Expo Haptics and audio support | Deferred: optional vibration and game sounds |
+| Mobile application | Screens, navigation, gameplay, user interaction and application state |
+| Local storage | Saved Practice games, game history, lifetime statistics and gameplay preferences |
+| Backend | Authentication, player profiles, Ranked progression, leaderboards and AI requests |
 
-The installed package versions are recorded in package.json and package-lock.json. Google Sign-In is deferred.
+The Minesweeper engine runs directly on the device. Keeping gameplay independent of the backend means players do not need to wait for a database or API response every time they reveal a square, place a flag or chord a number.
+
+Supabase handles the features that require an online connection. AI Coaching also uses a Supabase Edge Function to communicate with the OpenAI API without exposing private credentials through the application.
+
+### Project Structure
+
+| Directory | Purpose |
+|---|---|
+| `src/app/` | Application screens and Expo Router navigation |
+| `src/components/` | Reusable interface and gameplay components |
+| `src/context/` | Shared application state |
+| `src/lib/` | Game logic, local storage and backend communication |
+| `src/types/` | TypeScript types used throughout the application |
+| `src/constants/` | Shared colours, typography and difficulty configurations |
+| `src/schemas/` | Authentication form validation schemas |
+| `supabase/migrations/` | Database structure, functions and permissions |
+| `supabase/functions/` | Backend Edge Functions |
+| `design/` | Mockups and branding assets |
+| `docs/` | Project planning, design and development documentation |
+
+Separating these responsibilities makes the application easier to maintain. Changes to the appearance of the board, for example, do not necessarily require changes to the Minesweeper engine.
+
+## 3. Technologies and Dependencies
+
+| Technology | Purpose |
+|---|---|
+| React Native | Mobile application development |
+| Expo | Development environment and platform support |
+| TypeScript | Type safety and application logic |
+| Expo Router | File-based navigation |
+| React Native StyleSheet | Component and screen styling |
+| Expo Vector Icons | Application icons |
+| Pressable | Tapping and holding gameplay controls |
+| ScrollView | Scrollable screens and larger game boards |
+| FlatList | Displaying game history |
+| AsyncStorage | Saved games, statistics, preferences and authentication sessions |
+| React Hook Form | Managing authentication forms |
+| Zod | Form validation |
+| Supabase Auth | Account registration and authentication |
+| Supabase PostgreSQL | Player profiles, competitive rankings and coaching usage |
+| Supabase Edge Functions | Processing AI requests on the backend |
+| OpenAI API | AI Coaching and completed-game feedback |
+
+The installed dependency versions are available in `package.json` and `package-lock.json`.
 
 ## 4. Navigation and Mobile Controls
 
-The app will have five main tabs:
+MindSweeper uses five main tabs:
 
-| Tab | What players will find there |
+| Tab | Purpose |
 |---|---|
-| Play | Practice and Ranked Mode, difficulty selection, and starting a game |
-| Statistics | Win rates, game history, best times, and board reviews |
-| Coaching | AI chat and post-game feedback |
-| Leaderboard | Public Omniscient rankings and a placed player's own global position |
-| Profile | Account details, username and Settings; competitive rank is shown in Ranked and Leaderboard |
+| Play | Access Practice and Ranked Mode |
+| Statistics | View Practice statistics, winning times and game history |
+| Coaching | Learn Minesweeper strategies and communicate with the AI coach |
+| Leaderboard | View Omniscient players and personal global position |
+| Profile | Manage account access and gameplay settings |
 
-Expo Router will handle the tabs and separate screens for gameplay, results, sign-in, and Settings. I'll hide the bottom tabs during a game to give the board more room. Guests can play Practice Mode and view local statistics, but will need to sign in for Ranked Mode or coaching. Anyone can view the Omniscient leaderboard. After their placements, signed-in players can also see their own global position, even if they are below Omniscient.
+Expo Router handles both tab and stack navigation. Gameplay, authentication, Settings, Game History and Game Details are accessed through separate screens.
 
-### Game controls
+The bottom navigation is hidden during gameplay to provide more space for the board.
 
-Players will be able to choose how they place flags. One option will be tapping to reveal and holding to flag. The other will use a button to switch between revealing and flagging. Chording will also have two options: tapping a revealed number or using a separate Chord button.
+Guests can play Practice Mode, access local statistics, change their gameplay settings and view the public leaderboard. Signing in unlocks Ranked Mode and AI Coaching once the player has a completed profile.
 
-All Practice boards now fit the available width initially and support zoom buttons, Fit / Center, and scrolling. This is especially useful for Expert Mode with its 30 columns. I went with built-in React Native components instead of pinch-to-zoom and custom panning. See [Gameplay.md](docs/phase-3/Gameplay.md) for the implemented controls, scope changes, and validation.
+### Gameplay Controls
 
-Sound effects and haptic feedback are deferred. Gameplay control preferences are implemented and saved locally. The app uses touch input and app background events; Ranked checks connectivity when starting, resuming and settling; continuous monitoring is deferred. The game doesn't need GPS, camera access, or biometric authentication.
+Minesweeper was originally designed around mouse input, so the controls needed to be adapted for mobile devices.
 
-## 5. Minesweeper Gameplay
+Players can choose between two flagging methods:
 
-I'll keep the game engine in its own TypeScript files instead of putting all the rules inside the React Native screens. This will make it easier to test and fix gameplay without affecting the interface.
+- **Long Press:** Tap a square to reveal it or hold it to place a flag.
+- **Flag Mode:** Switch between revealing squares and placing flags using a dedicated control.
+
+Chording also has two options:
+
+- Tap a revealed number.
+- Use a separate Chord button.
+
+These preferences are saved locally and can be changed through Settings.
+
+Game boards initially fit the available screen width. Players can zoom in, zoom out, fit the board to the screen and reposition it. Larger boards can also be scrolled.
+
+This is particularly important for Expert difficulty, where displaying all 30 columns at once makes individual squares considerably smaller.
+
+## 5. Minesweeper Game Engine
+
+The Minesweeper engine is written in TypeScript and kept separate from the React Native components responsible for displaying the game. The engine handles the actual rules of Minesweeper, including generating the board, placing mines, calculating adjacent mine counts, revealing squares, flagging, chording and determining whether the player has won or lost.
+
+When a player interacts with the board, the interface passes that action to the engine. The engine processes the action according to the game rules and returns an updated game state, which the interface then uses to display the board.
+
+One of the main reasons for separating the game logic from the interface was to allow Practice and Ranked Mode to use the same engine. Rather than maintaining two separate implementations of Minesweeper, both modes follow the same rules while handling their own features, such as local game recovery in Practice and rating progression in Ranked.
 
 ### Difficulties
 
-| Difficulty | Board | Mines |
+| Difficulty | Board Size | Mines |
 |---|---|---:|
-| Beginner | 9 x 9 | 10 |
-| Intermediate | 16 x 16 | 40 |
-| Expert | 16 x 30 | 99 |
+| Beginner | 9 × 9 | 10 |
+| Intermediate | 16 × 16 | 40 |
+| Expert | 16 × 30 | 99 |
 
-Practice Mode will offer all three difficulties. Ranked Mode will only use Intermediate.
+Practice Mode supports all three difficulties. Ranked Mode uses Intermediate exclusively so that players compete under the same difficulty settings.
 
-### Game rules
+### Game Rules
 
-- The first square a player reveals, along with the eight surrounding squares, will be safe. Mines will be placed after that first choice so it opens an empty area.
-- Revealing an empty square will automatically open connected empty squares and their numbered edges.
-- Players can flag hidden squares, up to the total number of mines on the board. A flagged square can't be revealed until its flag is removed.
-- Chording will reveal the unflagged squares around a number when the number of surrounding flags matches it. Incorrect flags can still cause a loss.
-- A game is won when every square without a mine is revealed. Players don't need to flag every mine.
-- Revealing a mine ends the game. The timer starts on the first reveal and stops when the game ends.
+- Mines are generated after the first reveal, ensuring that the selected square and its surrounding neighbours are safe.
+- Revealing an empty square automatically reveals connected empty squares and their numbered boundaries.
+- Players can flag hidden squares up to the total number of mines on the board.
+- Flagged squares cannot be revealed until their flags are removed.
+- Chording reveals surrounding unflagged squares when the number of adjacent flags matches the revealed number.
+- Incorrect flags can cause a player to lose when chording.
+- A game is won when every square that does not contain a mine has been revealed.
+- Revealing a mine ends the game.
 
-At the end of a game, players will see whether they won or lost, their time, difficulty, and move count. They can also review the final board to see mines and incorrect flags. Starting a new Practice game will create a new random board, with a confirmation if an unfinished game would be lost.
+The timer begins on the first reveal and stops when the game ends. Completed games include the result, difficulty, duration, move count and final board.
 
-## 6. Offline Practice, History, and Cloud Saves
+Players can review their completed board without making additional moves.
 
-Practice Mode will always work without an account or internet connection. Players can pause manually, and the game will pause automatically when the app goes into the background. **The board will stay visible while Practice is paused**, but the timer will stop and players won't be able to reveal or flag squares until they resume. The player must use Resume Game before making another move.
+More information about the game engine and mobile gameplay is available in [GameEngine.md](docs/phase-3/GameEngine.md) and [Gameplay.md](docs/phase-3/Gameplay.md).
 
-I switched from SQLite to AsyncStorage in Batch 3D. The unfinished game is saved as JSON with its board, ID, move count, time and Flag Mode. It opens paused when resumed. Practice Context shares saved progress between screens and keeps writes in order. Settings are also saved using AsyncStorage.
+## 6. Local Storage and Practice Mode
 
-### Statistics and history
+Practice Mode is designed to work without an account or internet connection.
 
-Practice lifetime totals include games, wins, losses, win rates by difficulty and best and average winning times. The latest **100 completed Practice games** retain their final boards, IDs, outcome, move count, time and completion date. Full move-by-move replays are deferred. Each cell is encoded compactly to keep the history value small.
+Originally, I planned to use SQLite for game data and AsyncStorage for preferences. During development, I decided to use AsyncStorage for both because the application did not require complex relational queries for its local data.
 
-I store the history and lifetime totals under one key. Removing an old board does not change the lifetime totals. A queue for records that have not synced online is still planned and will be needed for reliable cloud recovery.
+The application stores:
 
-### Synchronization (deferred from the current MVP)
+- One unfinished Practice game.
+- Lifetime Practice statistics.
+- The latest 100 completed Practice games.
+- Flagging and chording preferences.
+- Authentication sessions.
 
-When someone is signed in and online, completed Practice results will sync to Supabase. Each game will have its own ID, so retrying an upload won't create duplicates. The plan is to sync lifetime summaries and the latest 100 detailed records between devices, although full synchronization may be completed after the initial MVP.
+### Saved Games
 
-If someone plays as a guest and then signs in, the app will ask whether they want to keep and import their guest Practice history or discard it. Discarding that history will need a second confirmation. Practice results won't affect Ranked Points (RP). Signed-in data and unsynced guest data will also be kept separate so one account can't accidentally receive another account's history.
+Players can manually pause their Practice game or leave the application and return later.
 
-## 7. Accounts, Database, and Security
+When the application moves into the background, the current Practice game automatically pauses. Its timer stops, and the board cannot receive gameplay input until the player resumes.
 
-I use Supabase Auth for email and password accounts instead of building my own login system. Registration, email confirmation, sign-in and sign-out are implemented. Google Sign-In is deferred.
+An unfinished game is saved with its board state, identifier, move count, elapsed time and Flag Mode state. Practice Context shares the saved game between screens and helps keep storage operations in order.
 
-Players confirm a username with 3 to 20 letters, numbers or underscores after signing in. The database enforces uniqueness regardless of capitalization. Profiles are private; eligible leaderboard usernames are public through a limited RPC. Username changes, password recovery and account deletion are deferred. Native sessions use AsyncStorage, following the Week 12 example; it is not encrypted storage.
+Starting another Practice game requires confirmation if doing so would replace an unfinished game.
 
-Supabase PostgreSQL stores online data. These are the implemented tables:
+### Statistics and Game History
+
+The application keeps lifetime statistics for each difficulty, including:
+
+- Games played.
+- Victories and defeats.
+- Win rate.
+- Best winning time.
+- Average winning time.
+
+The most recent 100 completed Practice games retain their final boards, results, difficulty, move counts, completion dates and durations.
+
+Lifetime statistics and recent game history are stored together. Removing an older game from the detailed history does not reduce the player's lifetime totals.
+
+This keeps the amount of detailed data stored on the device manageable without losing the player's overall progress.
+
+### Cloud Synchronization
+
+Practice data currently remains on the device and is shared between guest and signed-in use. It does not synchronize between accounts or devices.
+
+I originally planned to include cloud synchronization and the ability to import guest history after signing in. These features were deferred because they introduce additional challenges involving duplicate records, account separation and conflicting data between devices.
+
+The current storage implementation is described in [Persistence.md](docs/phase-3/Persistence.md).
+
+## 7. Authentication and Database
+
+MindSweeper uses Supabase Auth for email and password authentication rather than implementing a separate authentication system.
+
+Players can register, confirm their email address, sign in and sign out. Authentication sessions are stored locally so players do not have to sign in every time they reopen the application.
+
+Account forms use React Hook Form and Zod to validate usernames, email addresses and passwords.
+
+Usernames must contain between 3 and 20 characters and can include letters, numbers and underscores. The database also prevents duplicate usernames regardless of capitalization.
+
+### Database Structure
+
+Supabase PostgreSQL stores the application's online data.
 
 | Table | Purpose |
 |---|---|
-| `profiles` | Implemented: player IDs and unique usernames, currently private |
-| `ranked_private.rankings` | RP, placements and demotion protection (implemented) |
-| `ranked_private.matches` | Match identity, completion status and result receipt (implemented); full recovery planned |
-| `coaching_usage` | Per-player UTC daily request counter |
+| `profiles` | Player identifiers and unique usernames |
+| `ranked_private.rankings` | Ranked Points, placement progress and demotion protection |
+| `ranked_private.matches` | Ranked match identifiers, status and results |
+| `coaching_usage` | Daily AI request usage for each player |
 
-I use Row Level Security so players can only read and create their own profile. Ranked and quota tables deny direct player access. Restricted RPCs check ownership or server authorization. The public leaderboard returns only usernames, RP and positions for eligible Omniscient players; placed players can also read their own global position. RP changes are handled by the backend.
+Practice games and statistics are not stored in the online database.
 
-Signing out clears the local login session. Practice data stays on the device and is shared between guest and signed-in use until account-specific synchronization is implemented. Account deletion will require confirmation and a trusted backend operation to remove the account's active records. Any provider backup retention would follow the provider's policies.
+### Database Security
+
+Row Level Security restricts which records players can access. Players can read and create their own profile but cannot directly modify their Ranked Points or coaching allowance.
+
+Ranked operations are handled through database functions that validate the authenticated player and relevant match information before making changes.
+
+The public leaderboard only returns the information needed to display competitive standings. Private account information, such as email addresses, is not included.
+
+Authentication sessions are stored using AsyncStorage. While this provides persistent sessions, it is not encrypted storage.
+
+Signing out clears the authentication session but does not delete locally stored Practice data.
+
+Additional account management features, including password recovery, username changes, account deletion and Google Sign-In, were considered during the planning stage but were deferred to keep the project within a manageable scope. These features require additional authentication flows, account security considerations and testing. I chose to prioritize a reliable email-based authentication system that supports the application's core online features.
+
+See [Authentication.md](docs/phase-3/Authentication.md) for more information.
 
 ## 8. Ranked Mode
 
-Ranked Mode will require an account and an internet connection. Every match will use a 16 x 16 board with 40 mines.
+Ranked Mode gives players a competitive way to track their performance and progress through different ranks.
 
-### Placement matches and RP
+Players must be signed in, have a completed profile and maintain an internet connection for the required Ranked operations.
 
-Players will start placements at **1,000 hidden RP** and complete 10 placement games before their first rank and RP are shown. A placement win adds 40 RP and a loss removes 40 RP. After placements, wins and losses will change RP by 20. Negative RP is allowed, and game completion time won't change the points awarded. The backend checks the authenticated player and match identity, calculates RP and prevents duplicate settlement. The mobile client reports the outcome; individual board moves are not verified by the server.
+Every Ranked match uses an Intermediate board with 40 mines.
 
-The mobile ladder uses the same eight tier names as the INTP302 project, but keeps the simpler fixed-RP rules and three divisions per tier.
+### Placement Matches and Ranked Points
+
+New players begin with 1,000 hidden Ranked Points (RP) and must complete ten placement matches before receiving their first visible rank.
+
+| Match Type | Victory | Defeat or Forfeit |
+|---|---:|---:|
+| Placement | +40 RP | −40 RP |
+| Regular | +20 RP | −20 RP |
+
+Ranked Points are independent of Practice statistics and are not affected by game completion time.
+
+The mobile application uses the same rank names as my related INTP302 project, but follows a simpler fixed-point ranking system.
+
+### Rank Distribution
 
 | Rank | Division III | Division II | Division I |
 |---|---|---|---|
-| Copper | Below 100 RP | 100 to 199 | 200 to 299 |
-| Bronze | 300 to 399 | 400 to 499 | 500 to 599 |
-| Silver | 600 to 699 | 700 to 799 | 800 to 899 |
-| Gold | 900 to 999 | 1,000 to 1,099 | 1,100 to 1,199 |
-| Platinum | 1,200 to 1,299 | 1,300 to 1,399 | 1,400 to 1,499 |
-| Emerald | 1,500 to 1,599 | 1,600 to 1,699 | 1,700 to 1,799 |
-| Diamond | 1,800 to 1,899 | 1,900 to 1,999 | 2,000 to 2,099 |
-| Omniscient | 2,100 RP and above | | |
+| Copper | Below 100 | 100–199 | 200–299 |
+| Bronze | 300–399 | 400–499 | 500–599 |
+| Silver | 600–699 | 700–799 | 800–899 |
+| Gold | 900–999 | 1,000–1,099 | 1,100–1,199 |
+| Platinum | 1,200–1,299 | 1,300–1,399 | 1,400–1,499 |
+| Emerald | 1,500–1,599 | 1,600–1,699 | 1,700–1,799 |
+| Diamond | 1,800–1,899 | 1,900–1,999 | 2,000–2,099 |
+| Omniscient | 2,100 RP and above | — | — |
 
-Division III is the lowest division within each rank and Division I is the highest. Copper III also includes negative RP. Omniscient has no divisions or upper limit, and only current Omniscient players appear in the public leaderboard list after placements. Players in lower ranks will still have a personal global position once they finish placements. Dropping below 2,100 RP removes Omniscient status and public leaderboard eligibility immediately.
+Division III is the lowest division within a rank, and Division I is the highest.
 
-### Demotion protection
+Negative RP is permitted and is displayed as Copper III. Omniscient does not contain divisions or an upper RP limit.
 
-Protection will only apply when dropping out of a major rank below Omniscient, not when moving between divisions. For example, a player at Gold III with 900 RP can lose a match and drop to 880 RP while still displaying Gold III. If they lose again without recovering, they'll be demoted. If they win enough RP to get back to 900, their protection resets. The backend will save this protection state separately from RP. Omniscient has no protection.
+### Demotion Protection
 
-### Disconnects and unfinished games
+Demotion protection gives players an opportunity to recover after falling below a major rank threshold.
 
-Players can have one unfinished Ranked game at a time. Match creation locks the ranking row and rejects a second start rather than returning the existing match ID. If a paused match is settled elsewhere, the player can return to the lobby without forfeiting again. In the current MVP, manual pause or backgrounding hides the board and pauses the timer. Resuming and settling require a connection; continuous connection monitoring is planned. Closing the app leaves an unfinished server match that must be forfeited before another can start. This is different from Practice Mode, where the board stays visible while paused.
+For example, a player at Gold III with 900 RP who loses a match drops to 880 RP but temporarily retains Gold III.
 
-The longer-term recovery system will let players resume on the same device. Each match will have **24 hours of total paused time**, even if it is interrupted more than once. Resuming stops that allowance from being used but doesn't reset it. The backend will track session status and paused time using server timestamps. When the allowance runs out, the match will be forfeited and the appropriate RP deducted. Players can also choose to forfeit, with confirmation.
+If the player loses again without recovering, they are demoted to Silver I. If they return to the Gold threshold, their protection is restored.
 
-Match results must only be processed once, even if the app retries the same request. This is important because losing a connection should never award or deduct points twice.
+Protection is stored separately from RP because the player's displayed rank may temporarily differ from the rank associated with their current points.
 
-### Limits of the first version
+Demotion protection does not apply between divisions or when dropping out of Omniscient.
 
-Basic Ranked Mode, RP, and the leaderboard are implemented in Phase 3. Fully automated recovery is a later step. Even with backend-controlled scoring, a modified app could still submit dishonest gameplay. A more secure competitive system would need stronger server-side validation, which is outside the first version's scope.
+### Match Management
+
+Players can only have one unfinished Ranked match at a time.
+
+The backend creates a unique match identifier and rejects attempts to start another match while one is unfinished.
+
+Ranked games can be paused during the current application session. Unlike Practice Mode, the board is hidden while a Ranked game is paused.
+
+Resuming a match requires a connection so the application can check that the match is still active. If the application is closed entirely, the unfinished match must be forfeited before starting another game. Forfeiting counts as a defeat.
+
+### Result Processing
+
+Ranked Points are managed through Supabase rather than being calculated and updated by the mobile application. When a match ends, the application submits the result to the backend, where the appropriate RP changes are calculated and applied.
+
+Each Ranked match has a unique identifier that allows the backend to determine whether its result has already been processed. This is particularly important when a player experiences connection issues, as retrying a request should not affect their rating more than once.
+
+While this approach provides greater control over the ranking system, it still relies on the application to report match outcomes accurately. A more secure competitive environment would require server-side validation of individual gameplay actions, which is something I would like to explore in future development.
+
+### Leaderboard
+
+The public leaderboard displays up to 100 Omniscient players, ordered by RP. Players with equal RP are ordered by username.
+
+Players who have completed their placements can also view their own global position, regardless of their current rank.
+
+Dropping below 2,100 RP removes a player from the public Omniscient leaderboard.
+
+The Ranked implementation is described in [Ranked.md](docs/phase-3/Ranked.md).
 
 ## 9. AI Coaching
 
-The coaching features are meant to help people learn Minesweeper, not play the game for them. The MVP includes a general chatbot and completed Practice game feedback. AI requests require a signed-in account, completed profile and internet access. Guests can read tips and local final-board counts. Live hints are deferred.
+The purpose of AI Coaching is to help players understand Minesweeper rather than simply tell them which squares to reveal.
 
-### Future hints (deferred from the MVP)
+The current application includes two AI-assisted features:
 
-I'll start with a basic TypeScript analysis system that can check Minesweeper rules and prove straightforward deductions. It will only use information a player could actually see, rather than looking at hidden mines or treating every placed flag as correct.
+### AI Chatbot
 
-The OpenAI model will explain findings that the analysis system has checked. It won't be trusted to choose a guaranteed-safe square on its own. If the solver can't prove a move is safe, the app will say so instead of guessing.
+Players can ask questions about Minesweeper mechanics, strategies and common patterns.
 
-The longer-term hint system will have three levels: a nudge toward the relevant area, an explanation of the logic, and the specific square if its safety is proven. The levels will come from one request where AI generation is needed, so revealing the next level won't use another request. Hints will be cleared if the board changes.
+For example, a player might ask how a 1-2-1 pattern works or when it is appropriate to chord a revealed number.
 
-Implemented post-game feedback uses difficulty, outcome, time, move count and deterministic final-board totals. No move history is available, so the coach cannot determine the exact cause of a loss.
+The chatbot is intended to provide explanations that players can apply to future games.
 
-### API access and limits
+### Completed Game Feedback
 
-The app sends AI requests through an authenticated Supabase Edge Function, with the OpenAI API key kept on the server. The backend verifies the account and profile, validates the request, and atomically reserves one of **10 AI requests per account per UTC day**, resetting at **00:00 UTC**. Chat questions and post-game feedback share the limit. Status checks are free; reserved requests count even if the provider fails. Both coaching screens can refresh the allowance without consuming a request.
+Players can view additional information about completed Practice games and request AI feedback.
 
-If the AI service is unavailable or the player has used their requests, Practice Mode will still work normally. The first coaching release includes a working chatbot and basic post-game explanations. More advanced board analysis will be added only after it can be tested properly.
+The application calculates information from the final board locally. When AI feedback is requested, the backend receives the game difficulty, outcome, duration, move count and final-board statistics.
 
-## 10. Testing Plan
+Because the application does not retain a complete move history, the AI cannot reliably identify the exact decision that caused a player to lose. Its feedback is limited to the information available from the completed game.
 
-For Phase 3, I will prioritize manual gameplay and application testing on Android and TypeScript validation. Independent engine checks were used during development, but automated testing infrastructure is not part of the submitted application. The Phase 3 target is at least **15 documented gameplay test cases**. I'll use an Android emulator and device where available, plus an iPhone or iOS simulator where possible.
+### API Communication
 
-| Area | What I'll check |
+Rather than communicating with OpenAI directly from the mobile application, MindSweeper uses a Supabase Edge Function to process AI requests. I chose this approach to keep sensitive credentials, request validation and usage restrictions under the control of the backend.
+
+When a player submits a question or requests feedback on a completed game, the application sends an authenticated request to the Edge Function. Before communicating with OpenAI, the backend verifies the player's identity, confirms that they have a completed profile, validates the submitted information and checks whether they have any remaining daily requests. It also checks for unfinished Ranked matches to prevent players from accessing AI assistance during competitive gameplay.
+
+Once these conditions have been met, the backend reserves a request from the player's daily allowance and communicates with the OpenAI API. The response is then returned to the application and displayed to the player.
+
+Keeping this process on the backend is important because mobile applications cannot securely store private API keys. If the OpenAI API key were included in the application, someone could potentially extract it and make unauthorized requests at my expense.
+
+Managing usage through the backend also means that modifying the mobile application or its locally stored data will not allow a player to increase their daily allowance. Although this approach requires more backend development, it provides greater control over security, API usage and operating costs while keeping the mobile application focused on the user experience.
+
+### Request Limits
+
+Each account receives ten AI requests per day, resetting at midnight UTC.
+
+Chatbot questions and completed-game feedback share the same allowance. Refreshing the allowance does not consume a request.
+
+An AI request is reserved from the player's daily allowance before it is sent to OpenAI. This operation is handled atomically by the database to prevent multiple simultaneous requests from exceeding the player's daily limit.
+
+If an error occurs after a request has been reserved, it still counts towards the daily allowance, even if the player does not receive a response. This is because a failed response does not necessarily mean that OpenAI failed to process the request, and the API may have already incurred a cost.
+
+Although automatically refunding failed requests would provide a better user experience, it would require additional logic to distinguish between requests that were never processed and requests that were processed but failed to return a response. For the current implementation, I chose to prioritize predictable API usage, cost management and preventing abuse of the daily allowance.
+
+Before processing an AI request, the backend checks if the player has an unfinished Ranked match. This helps prevent players from using AI Coaching during competitive games. However, this check only happens when an AI request is made, not continuously throughout the match.
+
+Practice remains available if the AI service is unavailable or the daily allowance has been reached.
+
+More information is available in [Coaching.md](docs/phase-3/Coaching.md).
+
+## 10. Testing Approach
+
+I tested MindSweeper throughout development, focusing on each feature individually before testing how it worked alongside the rest of the application. This made it easier to identify issues early and ensure that new features did not interfere with existing functionality.
+
+Most testing was performed manually using an Android emulator, alongside TypeScript validation, dependency checks and independent checks of the game logic.
+
+| Area | Testing Focus |
 |---|---|
-| Game rules | Correct mine counts, safe first reveal, flagging, chording, and win/loss results |
-| Controls | Taps, holds, flag mode, chording, zoom, and panning without accidental reveals |
-| Offline Practice | Playing in airplane mode, pausing with the board visible but inactive, and restoring a saved game after closing the app |
-| Statistics | Correct lifetime totals even after older detailed records are removed |
-| Cloud saves (deferred) | Retrying uploads without duplicates or losing unsynced games |
-| Accounts | Sign-in, privacy rules, and preventing access to other players' records |
-| Ranked Mode | Placements, RP, divisions, protection, Omniscient eligibility, and forfeits |
-| AI coaching | Chat responses, final-board counts, request limits, and handling API errors |
+| Game Engine | Board generation, mine placement and gameplay rules |
+| Gameplay | Touch controls, flagging, chording and zooming |
+| Local Storage | Saving, restoring and replacing games |
+| Offline Functionality | Playing and accessing local data without internet |
+| Statistics | Accuracy of statistics, filters and game history |
+| Authentication | Form validation, account access and session persistence |
+| Ranked Mode | Placements, RP calculations, demotions and forfeits |
+| Leaderboard | Player eligibility and ranking accuracy |
+| AI Coaching | Responses, daily request limits and error handling |
+| User Interface | Navigation, layout consistency and usability |
 
-As the solver develops, I also want a set of known board situations with correct answers. The longer-term target is 50 to 100 examples, including situations where no guaranteed move can be proven.
+I also revisited previously tested features after making significant changes to ensure they continued to work as expected.
 
-## 11. Development Priorities
+The project relies primarily on manual testing and independent logic checks rather than a dedicated automated testing framework. Android was the primary development and testing platform, and iOS remains untested.
 
-My main goal is to finish a reliable Minesweeper game instead of getting halfway through too many features. The project has four phases: Phase 1 planning, Phase 2 UI mockups and user flows, Phase 3 app development, and Phase 4 reflection and peer evaluation.
+A more detailed breakdown of the testing process, results and known limitations is available in [Testing.md](docs/phase-3/Testing.md).
 
-| Priority | What I'm aiming to finish |
-|---|---|
-| 1. Core game | Three difficulties, controls, chording, timer, results, offline Practice, saved games, and local statistics |
-| 2. Basic online features | Email/password accounts, basic Ranked Mode, RP, leaderboard, and private Ranked match records |
-| 3. Initial coaching | AI chatbot, simple post-game feedback, and basic deterministic analysis |
+## 11. Development Priorities and Scope
 
-More complete cloud synchronization, Google Sign-In, automatic 24-hour Ranked recovery, three-level hints, and advanced solving are planned additions. Full replay, multiplayer, achievements, and stronger anti-cheat are future ideas rather than Phase 3 requirements.
+My original plans for MindSweeper were more ambitious than what was realistically necessary for this course.
 
-If time gets tight, I'll simplify or postpone advanced online and AI features before cutting core gameplay. I'll clearly explain anything I had to postpone in my final reflection or demonstration.
+I wanted to include features such as advanced AI hints, cloud synchronization, detailed competitive statistics, customizable colours and a more advanced Ranked recovery system.
+
+As development progressed, I decided to prioritize three areas:
+
+1. A complete and reliable Minesweeper game with offline functionality.
+2. A competitive system with accounts, rankings and leaderboards.
+3. AI Coaching that helps players improve their understanding of the game.
+
+Completing these features was more valuable than partially implementing a larger number of features.
+
+The original Phase 2 mockups and planning documents remain in the repository. Significant differences between those plans and the current application are explained in [ScopeChanges.md](docs/phase-3/ScopeChanges.md).
 
 ## 12. Main Architecture Decisions
 
-These are the main decisions behind the app, including changes I made during development. The initial online features are implemented; deferred features are identified separately.
+### 12.1 React Native and Expo
 
-### 12.1 One codebase for both platforms
+I chose React Native and Expo because they provide a shared development environment for Android and iOS without requiring separate native implementations. This allows the majority of the application's logic, components and styling to be reused across both platforms.
 
-Using React Native and Expo means I can build one game for Android and iOS instead of maintaining two separate native apps. That is a more realistic amount of work for me, and it fits what we've used in class. I'll still need to check both platforms because gestures and layouts won't always behave exactly the same.
+These technologies also align with what we covered throughout CPRG303, allowing me to build on familiar concepts while exploring more advanced mobile development challenges.
 
-### 12.2 Navigation with tabs and separate game screens
+Although sharing a codebase reduces development and maintenance effort, differences in platform behaviour, navigation and touch interactions still require independent testing.
 
-I chose five main tabs so players can quickly find the game, statistics, coaching, leaderboard, and profile. Putting everything in a single stack would make those sections harder to reach. The game screen will hide the tabs to make room for larger boards, but I'll need to handle paused and restored games carefully when navigating.
+### 12.2 Tab and Stack Navigation
 
-### 12.3 A separate TypeScript game engine
+I structured the application's navigation around five main tabs to give players consistent access to its primary features without navigating through unnecessary screens.
 
-I could put the Minesweeper rules directly in the screen code, but that would make them harder to test and reuse. Keeping the engine separate lets the same rules be reused in Practice and Ranked Mode, and makes the rules easier to check independently of the interface. The extra work is keeping the board state and screen in sync.
+Stack navigation is used for more focused interactions, such as gameplay, authentication, settings and reviewing completed games. Separating these screens from the main tab navigation creates a clearer hierarchy and allows gameplay to occupy more of the available screen space.
 
-### 12.4 Zooming and customizable controls
+This structure also makes it easier to expand individual sections of the application without significantly changing the overall navigation experience.
 
-A fixed board that always fits the phone screen would be simpler, but Expert squares would be too small to tap reliably. Zooming, panning, and different flagging controls should make the game more usable. The downside is more work testing gestures so zooming or dragging can't accidentally reveal a mine.
+### 12.3 Separate Game Logic
 
-### 12.5 Local saves for Practice Mode
+I structured the application so that the Minesweeper engine handles the rules of the game independently of the React Native interface. The engine is responsible for operations such as mine placement, revealing squares, flagging, chording and determining game outcomes, while the interface is responsible for displaying the board and handling player interactions.
 
-I originally chose SQLite for games and AsyncStorage for settings. I switched to AsyncStorage for both in 3D because I do not need relational queries for one saved game and a limited history. It follows the Week 9 Local Storage examples and avoids adding another dependency. Cloud sync is deferred from the Phase 3 MVP.
+When a player interacts with the board, the action is processed by the game logic, and the interface reflects the resulting changes to the game state.
 
-### 12.6 Keeping lifetime results without unlimited detail
+This structure allows Practice and Ranked Mode to reuse the same underlying gameplay rules while independently managing features such as local saves, statistics and competitive ranking progression.
 
-Practice keeps lifetime totals and the last 100 final boards in one JSON value. Removing an old board does not affect the totals. Full move history and protection of records that have not synced online are left for later. See [Persistence.md](docs/phase-3/Persistence.md).
+Sharing the game engine reduces code duplication and means that improvements or bug fixes to the core gameplay can benefit both modes. It also allows the game rules to be tested without relying on the mobile interface. The main consideration with this approach is ensuring that changes to the game state are consistently reflected in what the player sees on their screen.
 
-### 12.7 Supabase for accounts and private data
+### 12.4 Mobile Board Controls
 
-I chose Supabase Auth instead of building a password system myself. It also gives me PostgreSQL and Row Level Security for protecting player records. The trade-off is learning how to manage secure mobile sessions, account permissions, and guest data properly. Google Sign-In can come after basic email and password accounts work.
+One of the challenges of adapting Minesweeper to mobile devices is maintaining precise controls within a limited screen size. This becomes particularly noticeable on Expert difficulty, where the board contains 30 columns.
 
-### 12.8 Fixed RP and backend-controlled rankings
+I implemented adjustable zoom levels, scrolling and customizable flagging and chording controls to accommodate different board sizes and player preferences.
 
-I chose fixed RP changes instead of ranking players by completion speed because the system will be easier to understand and test. New players start with 1,000 hidden RP during placements, and points will be processed through the backend rather than calculated and saved only on the phone. That protects the ranking table from direct edits, but it doesn't fully prevent cheating in a client-side game.
+I chose to use existing React Native components for zooming and scrolling to provide reliable board controls without introducing unnecessary complexity.
 
-### 12.9 Rank protection and match recovery
+I also considered implementing pinch-to-zoom, but since I do not have access to a physical Android device, my ability to properly test multi-touch gestures is limited. Although the Android emulator supports simulated gestures, it is difficult to accurately evaluate how natural and responsive these interactions feel on a physical touchscreen.
 
-Major-rank protection needs to be stored separately from RP because a player can temporarily have fewer points than their displayed rank requires. I also want interrupted matches to share one 24-hour pause allowance. Calculating rank only from RP or starting a fresh 24 hours after every disconnect would be simpler, but neither would follow the rules I've planned. Major-rank protection is implemented; the 24-hour recovery allowance is deferred.
+Given that precision is particularly important in Minesweeper, where an accidental reveal can result in a loss, I decided to prioritize controls that I could confidently implement and test. Pinch-to-zoom remains a feature I would like to introduce once I have access to suitable testing hardware.
 
-### 12.10 Checking AI hints before explaining them (future scope)
+### 12.5 AsyncStorage Instead of SQLite
 
-I don't want the chatbot to claim a square is safe just because its answer sounds convincing. A small deterministic solver will check the move first, and the AI will explain results it can support. Asking the model to solve a board directly would be quicker, but the risk of wrong advice is too high. The MVP does not generate live hints. It uses deterministic counts from completed boards and general AI explanations.
+My original approach was to use SQLite for storing game history and AsyncStorage for gameplay preferences. However, after evaluating the application's actual storage requirements, I determined that a relational database was unnecessary for the current implementation.
 
-### 12.11 Keeping AI keys and usage limits on the backend
+The application primarily stores structured game objects, a limited collection of completed games, aggregate statistics and user preferences. These can be serialized as JSON and managed effectively through AsyncStorage.
 
-I use an Edge Function instead of calling OpenAI directly from the app. That keeps the API key off the phone and lets me enforce account-based request limits. It takes more backend work, but a public mobile API key would be much harder to protect and could lead to unexpected costs.
+This decision reduced the number of dependencies and simplified the persistence layer without sacrificing the required functionality. If the application eventually introduces more extensive game history, complex queries or advanced synchronization, a relational database may become a more appropriate solution.
 
-### 12.12 Building the game before expanding features
+### 12.6 Limited Detailed Game History
 
-I could try to develop the full Ranked and AI systems from the start, but that would put the core game at risk. I'll get offline Minesweeper working and tested first, then add accounts, basic Ranked Mode, and initial coaching. If something runs over schedule, I'll have a complete game to demonstrate rather than several partly finished features.
+Retaining every completed game board indefinitely would result in unnecessary growth in local storage usage, particularly for players who regularly play Expert difficulty.
 
-## 13. Keeping This Document Updated
+To address this, the application maintains lifetime statistics independently from its detailed game history. The most recent 100 completed boards remain available for individual review, while older results continue to contribute to the player's lifetime statistics.
 
-This document started as my plan for the app. I am updating it as I finish features or change the original plan. I will keep tracking those changes through GitHub Issues and my Kanban board.
+This provides a balance between preserving meaningful player data and maintaining manageable storage requirements. The main trade-off is that individual boards can no longer be reviewed once they fall outside the retained history.
 
-## 14. Design Files and Development Workflow
+### 12.7 Supabase Authentication and Database
 
-I'm developing MindSweeper on my own, so I'll use GitHub to organize my design files and track development progress. All 37 screen mockups are stored in `design/mockups/`, while the app logo and rank emblems are stored in `design/assets/branding/`. The user flows, interface scope, and design standards are located in `docs/phase-2/`.
+I chose Supabase because it provides authentication, PostgreSQL and access control within a single backend service. Having worked with Supabase throughout CPRG303, I felt comfortable building on what I had already learned in class.
 
-I'll use my [GitHub Kanban board](https://github.com/users/IanVanderkley/projects/1) to track development tasks through Backlog, Ready, In Progress, In Review, and Done. Each relevant Phase 3 ticket will include links to its mockups, user flows, and interface requirements so I can refer to them while building the application.
+Using Supabase Auth allowed me to avoid the complexity of developing my own authentication system while maintaining control over the application's database structure and business logic.
 
-If I make changes to a screen or feature during development, I'll update the relevant design documents and record the changes in the corresponding GitHub Issue. I'll also review completed work against the designs before marking a task as Done.
+Row Level Security and restricted database functions were particularly valuable for protecting player data, competitive rankings and AI request limits from unauthorized access or modification.
+
+Overall, Supabase was a practical choice that allowed me to apply concepts from the course while expanding my understanding of database security and backend development.
+
+### 12.8 Fixed Ranked Points
+
+For the current competitive system, I chose fixed Ranked Point changes rather than implementing a more complex performance-based rating algorithm.
+
+A fixed-point system provides predictable progression, allowing players to understand exactly how victories, defeats and forfeits affect their rating. It also makes placement matches, rank thresholds and demotion protection easier to validate.
+
+While this approach provides a suitable foundation for Ranked Mode, it does not account for differences in individual performance beyond the final match outcome.
+
+In future development, I would like to explore a more comprehensive rating system that considers completion time, board completion and other gameplay metrics. I am also interested in exploring how these metrics could be used alongside server-side gameplay validation to help identify unusual playing patterns and potential AI-assisted cheating. As AI becomes more accessible, maintaining a fair competitive environment is something I believe will become increasingly important.
+
+### 12.9 Backend-Controlled Rankings
+
+Competitive ranking data is managed by the backend rather than being directly controlled by the mobile application.
+
+When a Ranked match concludes, the application submits the match outcome to Supabase, where a database function validates the request, calculates the appropriate RP adjustment and updates the player's competitive records.
+
+Each match has a unique identifier, allowing the backend to prevent duplicate result processing if a request is repeated due to connection issues or application errors.
+
+Although this architecture protects ranking records from direct unauthorized modification, match outcomes are still reported by the client. A more comprehensive competitive system would require server-side gameplay validation to establish greater confidence in the legitimacy of submitted results.
+
+### 12.10 AI Feedback and Game Analysis
+
+One of my main considerations when designing AI Coaching was the accuracy of AI-generated explanations. AI can provide convincing answers without necessarily being correct, which is a concern in a game that relies heavily on logical deduction.
+
+The current implementation provides the AI with statistics calculated directly from completed Practice boards. This gives the model reliable information to reference when generating feedback.
+
+For a future live-hint system, I would like to use a deterministic Minesweeper solver to verify logical deductions before passing them to the AI. This would allow the AI to focus on explaining why a move is safe rather than being responsible for determining whether it is safe in the first place.
+
+### 12.11 Server-Side AI Requests
+
+I chose to process AI requests through a Supabase Edge Function rather than communicating directly with OpenAI from the mobile application.
+
+This establishes a controlled point of access where authentication, request validation, competitive restrictions and daily usage limits can be enforced before an external API request is made.
+
+Keeping the OpenAI API key on the backend also prevents it from being distributed with the application, reducing the risk of unauthorized usage and unexpected costs.
+
+Although this introduces an additional layer of communication between the application and OpenAI, it provides greater control over security, resource consumption and how players interact with the coaching service.
+
+
+## 13. Design Files and Development Workflow
+
+MindSweeper is an individual project managed through GitHub.
+
+The original 37 screen mockups are available in `design/mockups/`, while branding assets are stored in `design/assets/branding/`.
+
+User flows, interface requirements and design standards are available in `docs/phase-2/`.
+
+The [MindSweeper Kanban board](https://github.com/users/IanVanderkley/projects/1) was used to organize development tasks through the following stages:
+
+- Backlog
+- Ready
+- In Progress
+- In Review
+- Done
+
+GitHub Issues were used to define feature requirements, acceptance criteria and design references. Feature branches and pull requests were used to separate development work from the main branch.
+
+Changes to the original plans were documented throughout development.
+
+## 14. Additional Documentation
+
+- [Phase 2 Interface Scope](docs/phase-2/InterfaceScope.md)
+- [Phase 2 Design Standards](docs/phase-2/DesignStandards.md)
+- [Phase 2 User Flows](docs/phase-2/UserFlows.md)
+- [Phase 3 Scope Changes](docs/phase-3/ScopeChanges.md)
+- [Testing](docs/phase-3/Testing.md)
+- [AI Usage and Development Contributions](AI-USAGE.md)

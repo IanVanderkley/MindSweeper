@@ -13,16 +13,30 @@ export const DEFAULT_SETTINGS: GameplaySettings = {
 // Defaults retain the original Practice controls for a first-time player.
 export async function loadSettings(): Promise<GameplaySettings> {
   const value = await get<unknown>(STORAGE_KEYS.SETTINGS);
-  if (value === null) return { ...DEFAULT_SETTINGS };
-  if (typeof value !== "object" || value === null ||
-      !("flagging" in value) || !("chording" in value) ||
-      (value.flagging !== "longPress" && value.flagging !== "mode") ||
-      (value.chording !== "tap" && value.chording !== "button")) {
+
+  if (value === null) {
+    return { ...DEFAULT_SETTINGS };
+  }
+
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !("flagging" in value) ||
+    !("chording" in value) ||
+    (value.flagging !== "longPress" && value.flagging !== "mode") ||
+    (value.chording !== "tap" && value.chording !== "button")
+  ) {
     throw new Error("Invalid gameplay settings");
   }
-  return { flagging: value.flagging, chording: value.chording };
+
+  return {
+    flagging: value.flagging,
+    chording: value.chording,
+  };
 }
 
-export async function saveSettings(settings: GameplaySettings): Promise<void> {
+export async function saveSettings(
+  settings: GameplaySettings,
+): Promise<void> {
   await set(STORAGE_KEYS.SETTINGS, settings);
 }
